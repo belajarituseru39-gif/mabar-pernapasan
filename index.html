@@ -1,0 +1,1983 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <base target="_top">
+    <title>Akademi Dokter Cilik: Spesialis Paru-Paru</title>
+    
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone@7.24.4/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <style>
+        body, html {
+            margin: 0;
+            padding: 0;
+            height: 100%;
+            width: 100%;
+            overflow: hidden;
+            font-family: 'Fredoka', sans-serif;
+            background-color: #e0f2fe;
+        }
+        .custom-scrollbar::-webkit-scrollbar { width: 8px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.3); border-radius: 10px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(0, 0, 0, 0.2); border-radius: 10px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: rgba(0, 0, 0, 0.4); }
+        
+        @media (min-width: 1280px) {
+            .custom-scrollbar::-webkit-scrollbar { width: 12px; }
+        }
+        
+        @keyframes bounce-slow {
+            0%, 100% { transform: translateY(-2%); }
+            50% { transform: translateY(2%); }
+        }
+        .animate-bounce-slow { animation: bounce-slow 3s infinite ease-in-out; }
+        
+        @keyframes fade-in {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in { animation: fade-in 0.5s ease-out forwards; }
+
+        @keyframes pop-in {
+            0% { transform: scale(0); opacity: 0; }
+            80% { transform: scale(1.1); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-pop-in { animation: pop-in 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
+
+        .text-outline { text-shadow: 2px 2px 0 #fff, -1px -1px 0 #fff, 1px -1px 0 #fff, -1px 1px 0 #fff, 1px 1px 0 #fff; }
+    </style>
+</head>
+<body>
+    <div id="root" class="h-full w-full"></div>
+
+    <script type="text/babel" data-presets="react">
+        /** @jsx React.createElement */
+        /** @jsxFrag React.Fragment */
+
+        const { useState, useEffect, useRef, useMemo } = React;
+
+        const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyHeIBrL9ZT7nfVE0TZDdmkFoVrvjy-8FWM8Ej-iCwFey3bIj1GWAWxhfUMr2bqTyZs/exec"; 
+
+        // --- WEB AUDIO API (SOUND EFFECTS) ---
+        let audioCtx = null;
+        const playSfx = (type) => {
+            try {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                if (!AudioContext) return; 
+
+                if (!audioCtx) {
+                    audioCtx = new AudioContext();
+                }
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+                
+                const oscillator = audioCtx.createOscillator();
+                const gainNode = audioCtx.createGain();
+                
+                oscillator.connect(gainNode);
+                gainNode.connect(audioCtx.destination);
+                
+                if (type === 'correct') {
+                    oscillator.type = 'sine';
+                    oscillator.frequency.setValueAtTime(523.25, audioCtx.currentTime); 
+                    oscillator.frequency.exponentialRampToValueAtTime(1046.50, audioCtx.currentTime + 0.1); 
+                    gainNode.gain.setValueAtTime(0.5, audioCtx.currentTime);
+                    gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
+                    oscillator.start(audioCtx.currentTime);
+                    oscillator.stop(audioCtx.currentTime + 0.3);
+                } else if (type === 'incorrect') {
+                    oscillator.type = 'sawtooth';
+                    oscillator.frequency.setValueAtTime(150, audioCtx.currentTime); 
+                    oscillator.frequency.exponentialRampToValueAtTime(100, audioCtx.currentTime + 0.2); 
+                    gainNode.gain.setValueAtTime(0.5, audioCtx.currentTime);
+                    gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.2);
+                    oscillator.start(audioCtx.currentTime);
+                    oscillator.stop(audioCtx.currentTime + 0.2);
+                } else if (type === 'click') {
+                    oscillator.type = 'sine';
+                    oscillator.frequency.setValueAtTime(400, audioCtx.currentTime); 
+                    oscillator.frequency.exponentialRampToValueAtTime(200, audioCtx.currentTime + 0.05); 
+                    gainNode.gain.setValueAtTime(0.2, audioCtx.currentTime);
+                    gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.05);
+                    oscillator.start(audioCtx.currentTime);
+                    oscillator.stop(audioCtx.currentTime + 0.05);
+                }
+            } catch (err) {
+                console.warn("Efek suara tidak didukung.", err);
+            }
+        };
+
+        document.addEventListener('click', (e) => {
+            const isClickable = e.target.closest('button, select, [draggable="true"], .cursor-pointer');
+            if (isClickable) playSfx('click');
+        });
+
+        const shuffleArray = (array) => {
+            const newArr = [...array];
+            for (let i = newArr.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [newArr[i], newArr[j]] = [newArr[j], newArr[i]];
+            }
+            return newArr;
+        };
+
+        const Icon = ({ path, className, onClick }) => (
+            <svg onClick={onClick} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>{path}</svg>
+        );
+
+        const Icons = {
+            Map: ({className}) => <Icon className={className} path={<><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"></polygon><line x1="8" y1="2" x2="8" y2="18"></line><line x1="16" y1="6" x2="16" y2="22"></line></>} />,
+            Star: ({className, onClick}) => <Icon onClick={onClick} className={className} path={<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>} />,
+            Users: ({className}) => <Icon className={className} path={<><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></>} />,
+            User: ({className}) => <Icon className={className} path={<><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></>} />,
+            School: ({className}) => <Icon className={className} path={<><path d="M4 6h16"></path><path d="M4 6v14"></path><path d="M20 6v14"></path><path d="M12 22V10"></path><path d="M4 10h16"></path><path d="M4 14h16"></path><path d="M4 18h16"></path><path d="M12 2l-8 4h16z"></path></>} />,
+            ArrowRight: ({className}) => <Icon className={className} path={<><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></>} />,
+            Award: ({className}) => <Icon className={className} path={<><circle cx="12" cy="8" r="7"></circle><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"></polyline></>} />,
+            BookOpen: ({className}) => <Icon className={className} path={<><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></>} />,
+            CheckCircle: ({className}) => <Icon className={className} path={<><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></>} />,
+            Menu: ({className}) => <Icon className={className} path={<><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="18" x2="21" y2="18"></line></>} />,
+            X: ({className}) => <Icon className={className} path={<><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></>} />,
+            Maximize: ({className}) => <Icon className={className} path={<><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"></path></>} />,
+            Minimize: ({className}) => <Icon className={className} path={<><path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3"></path></>} />,
+            RefreshCcw: ({className}) => <Icon className={className} path={<><polyline points="1 23 1 17 7 17"></polyline><polyline points="23 1 23 7 17 7"></polyline><path d="M20.49 9A9 9 0 0 0 5.64 5.64L1 10m22 4l-4.64 4.36A9 9 0 0 1 3.51 15"></path></>} />,
+            Home: ({className}) => <Icon className={className} path={<><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></>} />,
+            Lock: ({className}) => <Icon className={className} path={<><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></>} />,
+            Save: ({className}) => <Icon className={className} path={<><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></>} />,
+            Volume2: ({className}) => <Icon className={className} path={<><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.75"></path></>} />,
+            VolumeX: ({className}) => <Icon className={className} path={<><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line></>} />,
+            Zap: ({className}) => <Icon className={className} path={<><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></>} />,
+        };
+
+        const LOGO_IMAGE_URL = "https://i.imgur.com/4Otq69F.png";
+        const MAIN_BG_IMAGE = "https://i.imgur.com/FYzfTFh.jpeg"; 
+        const MAP_IMAGE_URL = "https://i.imgur.com/FYzfTFh.jpeg"; 
+        const BACKSONG_URL = "https://raw.githubusercontent.com/belajarituseru39-gif/lagubelajarkeren/main/Belajar%20Bersama%20(2).mp3"; 
+
+        const BG_LEVEL_1 = MAIN_BG_IMAGE;
+        const BG_LEVEL_2 = MAIN_BG_IMAGE;
+        const BG_LEVEL_3 = MAIN_BG_IMAGE;
+        const BG_LEVEL_4 = MAIN_BG_IMAGE;
+        const BG_LEVEL_5 = MAIN_BG_IMAGE;
+
+        const MAP_POSITIONS = [
+            { level: 1, top: '52%', left: '16%' }, // Klinik Anatomi
+            { level: 2, top: '78%', left: '35%' }, // Ruang Perawatan
+            { level: 3, top: '45%', left: '47%' }, // Lab Fakta
+            { level: 4, top: '55%', left: '63%' }, // UGD
+            { level: 5, top: '60%', left: '88%' }, // Wisuda
+        ];
+
+        const LEVEL_DATA = {
+            1: {
+                title: "Klinik Anatomi",
+                subtitle: "Misi: Anatomi & Fungsi",
+                stimulusTitle: "🟣 CATATAN DOKTER: Perjalanan Udara",
+                stimulusText: "Halo Dokter Cilik! Sebelum mengobati pasien, kita harus tahu nama alat pernapasan di tubuh kita.\n\nUdara masuk lewat Hidung, lalu turun ke batang tenggorokan (Trakea), masuk ke cabang paru-paru (Bronkus), dan berakhir di gelembung kecil (Alveolus) untuk bertukar gas oksigen. Di bawah paru-paru ada otot Diafragma yang membantu kita saat menarik napas!",
+                instruction: "Tarik nama organ di sebelah kiri dan letakkan ke kotak fungsi yang tepat di sebelah kanan!",
+                items: [
+                    { id: 'hidung', text: '👃 Hidung', matchId: 'f_hidung' },
+                    { id: 'trakea', text: '🚰 Trakea', matchId: 'f_trakea' },
+                    { id: 'bronkus', text: '🌿 Bronkus', matchId: 'f_bronkus' },
+                    { id: 'alveolus', text: '🍇 Alveolus', matchId: 'f_alveolus' },
+                    { id: 'diafragma', text: '💪 Diafragma', matchId: 'f_diafragma' }
+                ],
+                targets: [
+                    { id: 'f_hidung', label: 'Tempat menyaring debu kotor & melembapkan udara' },
+                    { id: 'f_trakea', label: 'Pipa saluran penghubung laring menuju paru-paru' },
+                    { id: 'f_bronkus', label: 'Dua cabang batang tenggorokan yang masuk ke paru-paru' },
+                    { id: 'f_alveolus', label: 'Gelembung kecil tempat tukar Oksigen & Karbon Dioksida' },
+                    { id: 'f_diafragma', label: 'Otot perut pembatas dada yang bekerja bantu tarik napas' }
+                ]
+            },
+            2: {
+                title: "Ruang Perawatan",
+                subtitle: "Misi: Periksa Pasien",
+                parts: [
+                    {
+                        questions: [
+                            {
+                                id: 'q1', type: 'single',
+                                stimulusTitle: "KASUS 1: Observasi Olahraga",
+                                stimulusText: "Deni sedang mengikuti pelajaran olahraga di sekolahnya. Setelah berlari keliling lapangan selama sepuluh menit, Deni merasa napasnya menjadi lebih cepat dan dalam. Guru olahraganya menjelaskan bahwa saat tubuh bergerak aktif, kebutuhan energi meningkat sehingga jantung dan paru-paru bekerja lebih keras. Paru-paru harus memastikan bahwa setiap sel dalam tubuh mendapatkan pasokan gas yang diperlukan dan membuang gas sisa yang tidak dibutuhkan agar tubuh tetap berfungsi dengan baik. Tanpa kerja optimal dari organ pernapasan ini, Deni akan cepat merasa lemas dan pusing saat berolahraga.",
+                                text: "Berdasarkan aktivitas yang dilakukan Deni, proses utama yang terjadi di dalam organ paru-paru saat ia bernapas lebih cepat adalah ....",
+                                options: [
+                                    "Penyerapan nutrisi makanan dari darah ke sel-sel tubuh",
+                                    "Pertukaran antara gas oksigen dengan karbon dioksida",
+                                    "Penghancuran kuman penyakit yang masuk melalui mulut",
+                                    "Pengaturan jumlah air yang masuk ke dalam aliran darah"
+                                ],
+                                correct: 1
+                            },
+                            {
+                                id: 'q2', type: 'single',
+                                stimulusTitle: "KASUS 2: Sirkulasi Udara Kelas",
+                                stimulusText: "Setiap pagi, regu piket di kelas 5 SD Nusantara selalu datang lebih awal untuk membersihkan kelas. Selain menyapu lantai, mereka juga memastikan semua jendela kelas dibuka lebar sebelum pelajaran dimulai. Ibu Guru sering mengingatkan bahwa ventilasi yang baik sangat penting agar udara di dalam ruangan selalu berganti dengan udara segar dari luar. Selain itu, beberapa siswa membawa tanaman lidah mertua dalam pot kecil untuk diletakkan di sudut kelas guna membantu menjaga kualitas udara tetap bersih dari debu dan polutan ringan.",
+                                text: "Tindakan membuka jendela kelas secara lebar setiap pagi merupakan penerapan cara menjaga kesehatan pernapasan yang bertujuan untuk ....",
+                                options: [
+                                    "Mempercepat proses penguapan air di dalam ruangan",
+                                    "Memastikan aliran udara bersih tetap terjaga di dalam kelas",
+                                    "Mencegah cahaya matahari masuk agar kelas tidak panas",
+                                    "Menghalangi serangga masuk ke dalam ruangan belajar"
+                                ],
+                                correct: 1
+                            },
+                            {
+                                id: 'q3', type: 'single',
+                                stimulusTitle: "KASUS 3: Polusi Kota Gemilang",
+                                stimulusText: "Kota Gemilang mengalami peningkatan jumlah kendaraan bermotor yang sangat drastis dalam setahun terakhir. Data dari puskesmas setempat menunjukkan bahwa jumlah pasien anak yang mengeluhkan batuk, sesak napas, dan radang tenggorokan meningkat hingga dua kali lipat dibandingkan tahun sebelumnya. Dokter di puskesmas menjelaskan bahwa partikel kecil dari asap kendaraan yang terhirup secara terus-menerus dapat merusak rambut-rambut halus di saluran pernapasan dan menyebabkan peradangan kronis. Kondisi ini jika dibiarkan akan mengganggu efisiensi alveolus dalam menyerap oksigen bagi seluruh organ tubuh lainnya.",
+                                text: "Berdasarkan data peningkatan pasien di Kota Gemilang, hubungan yang paling logis antara polusi asap kendaraan dengan sistem pernapasan manusia adalah ....",
+                                options: [
+                                    "Polusi asap kendaraan memperkuat kerja otot diafragma untuk menarik napas",
+                                    "Zat berbahaya dalam asap kendaraan mengganggu fungsi pembersihan dan pertukaran gas di saluran napas",
+                                    "Peningkatan jumlah kendaraan secara otomatis akan meningkatkan volume paru-paru warga",
+                                    "Asap kendaraan hanya memengaruhi indra penciuman namun tidak berbahaya bagi paru-paru"
+                                ],
+                                correct: 1
+                            },
+                            {
+                                id: 'q4', type: 'multiple',
+                                stimulusTitle: "KASUS 4: Pola Hidup Sehat",
+                                stimulusText: "Kesehatan organ pernapasan sangat bergantung pada kebiasaan kita sehari-hari dan kondisi lingkungan sekitar. Mengingat banyaknya ancaman kesehatan seperti virus flu dan polusi udara, setiap orang perlu mengambil langkah preventif. Pemerintah sering mengimbau masyarakat untuk melakukan gerakan hidup sehat melalui berbagai kampanye di media sosial agar sistem pernapasan kita tetap kuat hingga usia tua.",
+                                text: "Dari pernyataan-pernyataan berikut, tindakan yang benar dalam menerapkan pola hidup sehat untuk menjaga organ pernapasan adalah .... (Pilih 3 jawaban benar)",
+                                options: [
+                                    "Menggunakan masker saat berada di jalan raya yang padat kendaraan",
+                                    "Menanam banyak tanaman hijau di halaman rumah untuk menyaring udara",
+                                    "Menghindari paparan asap rokok baik sebagai perokok aktif maupun pasif",
+                                    "Menutup semua ventilasi rumah saat siang hari agar debu tidak masuk"
+                                ],
+                                correct: [0, 1, 2]
+                            },
+                            {
+                                id: 'q5', type: 'multiple',
+                                stimulusTitle: "KASUS 5: Gangguan Asma",
+                                stimulusText: "Siti adalah seorang siswa yang memiliki riwayat asma sejak kecil. Suatu hari, Siti lupa membawa jaket saat berkemah di daerah pegunungan yang sangat dingin. Tidak lama kemudian, Siti merasa dadanya sesak dan terdengar suara mengi (bunyi 'ngik-ngik') saat bernapas. Ibunya menjelaskan bahwa asma Siti kambuh karena suhu dingin memicu penyempitan pada saluran pernapasannya (bronkiolus). Selain udara dingin, asma juga bisa dipicu oleh debu, bulu hewan, atau kelelahan fisik yang berlebihan. Kondisi ini bukan penyakit menular, melainkan reaksi sensitif dari saluran pernapasan terhadap faktor lingkungan tertentu.",
+                                text: "Berdasarkan kasus Siti, pernyataan yang benar mengenai gangguan asma dan cara penanganannya adalah .... (Pilih 3 jawaban benar)",
+                                options: [
+                                    "Asma disebabkan oleh penyempitan saluran napas akibat faktor pemicu lingkungan",
+                                    "Penderita asma harus selalu membawa obat pereda (inhaler) sesuai anjuran dokter",
+                                    "Penyakit asma dapat menular dengan cepat kepada orang lain melalui udara",
+                                    "Menghindari tempat berdebu dan suhu yang terlalu ekstrem dapat mencegah kambuhnya asma"
+                                ],
+                                correct: [0, 1, 3]
+                            }
+                        ]
+                    }
+                ]
+            },
+            3: {
+                title: "Laboratorium Fakta",
+                subtitle: "Misi: Cek Fakta Kesehatan",
+                questions: [
+                    {
+                        id: 'q1',
+                        stimulusTitle: "🟣 KASUS 1: Penyaring Alami",
+                        stimulusText: "Hidung merupakan pintu masuk utama udara ke dalam sistem pernapasan manusia. Di dalam rongga hidung, terdapat rambut-rambut halus dan lendir. Rambut-rambut ini bukan sekadar hiasan, melainkan memiliki peran vital dalam menjaga kualitas udara yang masuk ke paru-paru. Setiap kali kita menghirup udara, partikel asing seperti debu, kotoran, dan serangga kecil berpotensi ikut masuk. Rambut hidung bekerja seperti jaring yang memerangkap kotoran tersebut agar tidak masuk lebih jauh ke saluran pernapasan yang lebih dalam dan sensitif.",
+                        text: "Fungsi utama dari rambut hidung dalam proses pernapasan manusia adalah sebagai alat penyaring udara yang masuk ke dalam tubuh.",
+                        correctStatement: 'Benar',
+                        reasonOptions: [
+                            "Karena rambut hidung berfungsi menyaring partikel debu dan kotoran agar tidak masuk ke paru-paru.",
+                            "Karena rambut hidung sebenarnya berfungsi untuk mengatur suhu udara yang masuk ke dalam paru-paru."
+                        ],
+                        correctReasonIndex: 0
+                    },
+                    {
+                        id: 'q2',
+                        stimulusTitle: "🟣 KASUS 2: Mekanika Diafragma",
+                        stimulusText: "Bernapas melibatkan kerja sama antara otot-otot antartulang rusuk dan otot diafragma. Diafragma adalah otot berbentuk kubah yang membatasi rongga dada dan rongga perut. Saat kita menghirup napas (inspirasi), otot diafragma akan berkontraksi. Sebaliknya, saat kita mengembuskan napas (ekspirasi), diafragma akan kembali ke bentuk semula. Perubahan bentuk diafragma ini mengakibatkan perubahan tekanan udara di dalam paru-paru, sehingga udara bisa keluar dan masuk secara bergantian sesuai kebutuhan tubuh akan oksigen.",
+                        text: "Pernyataan bahwa saat manusia menghirup napas, otot diafragma akan melengkung ke atas sehingga volume rongga dada mengecil.",
+                        correctStatement: 'Salah',
+                        reasonOptions: [
+                            "Karena saat inspirasi diafragma mendatar (berkontraksi) agar rongga dada membesar dan udara masuk.",
+                            "Karena pengecilan rongga dada diperlukan untuk menarik oksigen masuk ke dalam alveolus."
+                        ],
+                        correctReasonIndex: 0
+                    },
+                    {
+                        id: 'q3',
+                        stimulusTitle: "🟣 KASUS 3: Perlindungan Pernapasan",
+                        stimulusText: "Pak Haris bekerja di sebuah pabrik pengolahan kayu setiap hari. Di dalam pabrik tersebut, banyak sekali serbuk kayu halus yang beterbangan di udara akibat proses pemotongan. Pak Haris sering merasakan sesak dan batuk-batuk jika berada di dalam pabrik terlalu lama tanpa perlindungan. Rekan kerjanya menyarankan untuk menggunakan masker medis atau respirator khusus setiap kali masuk ke area produksi. Pak Haris ingin tetap sehat hingga masa tuanya agar bisa terus bermain bersama cucu-cucunya.",
+                        text: "Tindakan Pak Haris menggunakan masker saat bekerja merupakan bentuk penerapan cara menjaga kesehatan organ pernapasan yang tepat agar terhindar dari penyakit ISPA.",
+                        correctStatement: 'Benar',
+                        reasonOptions: [
+                            "Karena masker berfungsi sebagai penghalang fisik yang mencegah debu halus kayu masuk ke saluran pernapasan.",
+                            "Karena penggunaan masker justru menghambat aliran oksigen yang dibutuhkan tubuh saat bekerja keras."
+                        ],
+                        correctReasonIndex: 0
+                    },
+                    {
+                        id: 'q4',
+                        stimulusTitle: "🟣 KASUS 4: Ancaman Polutan Halus",
+                        stimulusText: "Data kesehatan di Kota Metropolitan menunjukkan peningkatan kasus gangguan pernapasan kronis sebesar 40% dalam lima tahun terakhir. Hal ini berbanding lurus dengan meningkatnya kadar polutan PM2.5 (partikel udara yang sangat kecil) di atmosfer kota tersebut. Partikel sekecil ini tidak mampu disaring sepenuhnya oleh rambut hidung dan dapat mencapai bagian terdalam paru-paru, yaitu alveolus. Alveolus adalah tempat terjadinya pertukaran antara oksigen dan karbon dioksida. Jika alveolus tertutup oleh tumpukan partikel polusi, maka proses difusi gas akan terganggu, menyebabkan kadar oksigen dalam darah menurun drastis dan memicu kelelahan kronis serta kerusakan jaringan.",
+                        text: "Gangguan pernapasan pada warga kota tersebut disebabkan oleh kegagalan alveolus dalam menyaring debu kasar sebelum masuk ke pembuluh darah.",
+                        correctStatement: 'Salah',
+                        reasonOptions: [
+                            "Karena alveolus bukan penyaring debu, melainkan tempat pertukaran gas yang kinerjanya terhambat akibat polusi.",
+                            "Karena alveolus memiliki struktur seperti rambut yang berfungsi menangkap semua jenis polutan udara."
+                        ],
+                        correctReasonIndex: 0
+                    },
+                    {
+                        id: 'q5',
+                        stimulusTitle: "🟣 KASUS 5: Kualitas Lingkungan",
+                        stimulusText: "Dua orang siswa, Andi dan Bayu, memiliki cara berbeda dalam menjaga kesehatan. Andi sangat rajin lari pagi setiap hari, namun ia melakukannya di trotoar pinggir jalan raya utama yang sangat padat kendaraan bermotor karena dekat dengan rumahnya. Sementara itu, Bayu hanya sempat berjalan santai tiga kali seminggu, tetapi ia melakukannya di dalam taman kota yang rimbun dengan pepohonan dan jauh dari asap kendaraan. Penelitian menunjukkan bahwa paparan asap kendaraan bermotor mengandung karbon monoksida yang dapat mengikat hemoglobin lebih kuat daripada oksigen, sehingga jantung harus bekerja lebih keras saat seseorang berolahraga di lingkungan berpolusi.",
+                        text: "Evaluasi terhadap kebiasaan Andi menunjukkan bahwa olahraganya kurang efektif bagi kesehatan pernapasan karena paru-parunya justru terpapar polutan lebih banyak saat frekuensi napasnya meningkat.",
+                        correctStatement: 'Benar',
+                        reasonOptions: [
+                            "Karena olahraga di tempat berpolusi meningkatkan volume udara kotor yang masuk ke paru-paru secara drastis.",
+                            "Karena manfaat olahraga (kardio) selalu jauh lebih besar dibandingkan risiko polusi udara di mana pun lokasinya."
+                        ],
+                        correctReasonIndex: 0
+                    }
+                ]
+            },
+            4: {
+                title: "Ruang Gawat Darurat",
+                subtitle: "Misi: Diagnosis & Resep Solusi",
+                stimulusTitle: "🟣 UGD: 5 Pasien Kota Polusi",
+                stimulusText: "Hari ini UGD sangat sibuk! Ada 5 pasien datang dengan keluhan karena kebiasaan buruk yang merusak organ pernapasan.\n\nTugas Medismu: \n1. Diagnosis: Analisis apa bahaya penyakit dari kebiasaan pasien tersebut.\n2. Resep Solusi: Berikan saran kesehatan terbaik agar paru-paru mereka pulih!",
+                cases: [
+                    {
+                        id: 'c1', text: "PASIEN 1: Ayah Budi sering menyapu halaman tanah yang kering tanpa menyiramnya terlebih dahulu, debu tebal pun beterbangan masuk ke rumah.",
+                        evalCorrect: 1, createCorrect: 0,
+                        evalOptions: ["Tidak masalah, debu mengandung tanah alami yang melatih kekebalan tubuh", "Sangat berbahaya, debu tebal memicu iritasi rongga hidung dan batuk pilek (ISPA)", "Biasa saja, karena bulu hidung mampu menyaring seluruh debu sebesar apapun", "Sehat, karena debu yang masuk akan terserap oleh keramik lantai rumah"],
+                        createOptions: ["Siram halaman dengan air sebelum disapu agar debu tidak berterbangan bebas", "Sapu halaman di tengah malam gelap agar debunya tidak terlihat", "Beli kipas raksasa untuk meniup debu ke arah rumah tetangga", "Tutup hidung dengan tangan saja selamanya"]
+                    },
+                    {
+                        id: 'c2', text: "PASIEN 2: Anak-anak berolahraga lari maraton tepat di lapangan yang bersebelahan dengan pabrik berasap hitam tebal.",
+                        evalCorrect: 2, createCorrect: 1,
+                        evalOptions: ["Sangat bagus, asap pabrik membuat paru-paru anak terbiasa dengan lingkungan keras", "Hanya membuat pakaian anak kotor, paru-paru di dalam tidak apa-apa", "Fatal, saat olahraga napas lebih dalam sehingga racun asap pabrik lebih cepat merusak alveolus", "Aman, selama siswa menahan napas saat berlari cepat melewati asap"],
+                        createOptions: ["Siswa diminta menahan napas selama 1 jam penuh pelajaran olahraga", "Pindah tempat olahraga ke taman bersih yang banyak pohonnya, atau hentikan kegiatan di luar ruangan jika polusi sangat tinggi", "Tutup lapangan dengan atap terpal plastik hitam", "Beri siswa es teh manis agar kebal polusi"]
+                    },
+                    {
+                        id: 'c3', text: "PASIEN 3: Siti tidur semalaman di kamar tertutup rapat tanpa jendela dengan 2 obat nyamuk bakar menyala.",
+                        evalCorrect: 0, createCorrect: 2,
+                        evalOptions: ["Sangat buruk, sirkulasi udara mati dan asap racun nyamuk menumpuk di paru-paru Siti sepanjang malam", "Cerdas, karena Siti sama sekali tidak akan digigit nyamuk", "Bagus, karena obat nyamuk bakar membuat suhu kamar Siti menjadi hangat", "Kurang ampuh, seharusnya Siti pakai 4 obat nyamuk sekaligus"],
+                        createOptions: ["Ganti dengan pengharum ruangan pewangi kimia agar bau nyamuk hilang", "Pindah tidur ke teras luar tanpa selimut", "Buka ventilasi udara saat pagi hari, dan ganti obat nyamuk bakar dengan kelambu tidur anti-nyamuk", "Jebol atap kamar Siti agar udara bebas masuk"]
+                    },
+                    {
+                        id: 'c4', text: "PASIEN 4: Edo sedang sakit flu dan batuk berdahak, tapi ia bersikeras main dengan teman jarak dekat tanpa memakai masker.",
+                        evalCorrect: 1, createCorrect: 0,
+                        evalOptions: ["Benar, pakai masker hanya membuat Edo susah bernapas saat main", "Salah besar, virus flu Edo akan mudah menyebar lewat percikan udara (droplets) ke teman-temannya", "Bagus, agar tubuh teman Edo punya kesempatan melawan virus", "Aman, asalkan Edo membuang ludah ke arah tanah"],
+                        createOptions: ["Edo wajib memakai masker medis, rajin cuci tangan, dan beristirahat di rumah sampai sembuh", "Boleh main, asalkan temannya tidak mengajak ngobrol Edo", "Teman-teman Edo harus minum obat kuat sebelum main bersamanya", "Main seperti biasa asal berjarak setengah meter saja"]
+                    },
+                    {
+                        id: 'c5', text: "PASIEN 5: Doni hobi lari joging di sepanjang trotoar jalan raya utama yang macet parah tepat di jam 4 sore.",
+                        evalCorrect: 0, createCorrect: 1,
+                        evalOptions: ["Pilihan buruk, karena gas racun (Karbon Monoksida) knalpot kendaraan sedang padat-padatnya dan akan terhirup dalam ke paru-paru Doni", "Sangat sehat, karena aspal jalanan panas mempercepat keluarnya keringat", "Biasa saja, berolahraga di manapun fungsinya tetap membakar lemak jahat", "Pilihan cerdas, karena banyak kendaraan yang melihat aktivitas Doni"],
+                        createOptions: ["Beli masker kain wol tebal untuk dipakai saat joging di pinggir jalan tol", "Ubah rute joging ke taman kota yang asri dan rindang pada pagi hari saat udara masih segar dan belum banyak polusi knalpot", "Ganti olahraga lari dengan duduk bersantai di halte pinggir jalan", "Lari menyalip di sela-sela mobil yang sedang macet keras"]
+                    }
+                ]
+            },
+            5: {
+                title: "Ruang Wisuda Dokter",
+                subtitle: "Misi: Sumpah Dokter Cilik",
+                questions: {
+                    q1: "1. Berikan rating bintang (1-5) untuk tingkat pemahaman anatomi pernapasanmu hari ini!",
+                    q2: "2. Evaluasi Medis: Bagian organ paru-paru atau penyakit apa yang paling membuatmu penasaran/terkejut? Mengapa?",
+                    q3: "3. Sumpah Dokter Cilik: Tuliskan satu janji (aksi nyata) yang akan kamu patuhi di rumah demi merawat kebersihan paru-parumu sendiri!"
+                }
+            }
+        };
+
+        const VIDEO1_QUESTIONS = [
+            {
+                id: 'v1q1',
+                text: "Pertanyaan 1: Di organ pernapasan manakah terjadi proses penyaringan pertama kali terhadap debu atau kotoran yang masuk terbawa udara?",
+                options: ["A. Paru-paru", "B. Bronkus", "C. Hidung (Oleh rambut hidung dan lendir)", "D. Trakea"],
+                correct: 2
+            },
+            {
+                id: 'v1q2',
+                text: "Pertanyaan 2: Pipa saluran pernapasan yang menghubungkan laring dengan bronkus dan memiliki cincin tulang rawan disebut...",
+                options: ["A. Trakea (Batang Tenggorokan)", "B. Faring", "C. Alveolus", "D. Mulut"],
+                correct: 0
+            },
+            {
+                id: 'v1q3',
+                text: "Pertanyaan 3: Alveolus adalah bagian penting dalam paru-paru yang berfungsi sebagai tempat...",
+                options: ["A. Menyimpan cadangan makanan", "B. Memproduksi sel darah merah", "C. Memompa darah ke seluruh tubuh", "D. Pertukaran gas oksigen (O2) dan karbon dioksida (CO2)"],
+                correct: 3
+            },
+            {
+                id: 'v1q4',
+                text: "Pertanyaan 4: Apa yang terjadi pada diafragma (otot di bawah paru-paru) saat kita menarik napas (inspirasi)?",
+                options: ["A. Relaksasi dan melengkung ke atas", "B. Berkontraksi dan menjadi mendatar, agar udara bisa masuk", "C. Mengecil dan menekan dada", "D. Tidak bergerak sama sekali"],
+                correct: 1
+            }
+        ];
+
+        const VIDEO2_QUESTIONS = [
+            {
+                id: 'vq1',
+                text: "Pertanyaan 1: Penyakit pernapasan yang disebabkan oleh penyempitan saluran pernapasan karena alergi debu, udara dingin, atau bulu hewan disebut...",
+                options: ["A. Tuberkulosis (TBC)", "B. Asma", "C. Maag", "D. Polio"],
+                correct: 1
+            },
+            {
+                id: 'vq2',
+                text: "Pertanyaan 2: Manakah dari berikut ini yang BUKAN merupakan cara menjaga kesehatan organ pernapasan yang baik?",
+                options: ["A. Rutin membersihkan ventilasi rumah", "B. Menanam banyak pohon di pekarangan", "C. Menggunakan masker saat melewati jalan berdebu", "D. Menutup kamar rapat-rapat tanpa jendela setiap hari"],
+                correct: 3
+            },
+            {
+                id: 'vq3',
+                text: "Pertanyaan 3: Penyakit influenza (flu) sangat mudah menular melalui...",
+                options: ["A. Gigitan nyamuk di malam hari", "B. Cairan (droplets) di udara saat penderita bersin atau batuk tanpa masker", "C. Konsumsi makanan yang terlalu manis", "D. Kurang minum air putih"],
+                correct: 1
+            },
+            {
+                id: 'vq4',
+                text: "Pertanyaan 4: Mengapa merokok atau menghirup asap rokok sangat berbahaya bagi kesehatan paru-paru kita?",
+                options: ["A. Karena asap rokok memicu pertumbuhan rambut hidung terlalu cepat", "B. Karena asap rokok membuat udara menjadi lebih sejuk", "C. Karena mengandung zat beracun (seperti tar dan nikotin) yang bisa memicu kanker paru-paru", "D. Karena asap rokok meningkatkan jumlah oksigen di alveolus"],
+                correct: 2
+            }
+        ];
+
+        const PODCAST_QUESTIONS = [
+            { id: 'pq1', text: 'Rambut-rambut halus di hidung yang bertugas menjaga udara bersih disebut...', matchId: 'optD' },
+            { id: 'pq2', text: 'Saluran napas memanjang mirip pipa yang hubungkan laring ke bronkus...', matchId: 'optA' },
+            { id: 'pq3', text: 'Cabang pernapasan yang membagi jalur udara ke paru-paru kanan & kiri...', matchId: 'optF' },
+            { id: 'pq4', text: 'Gelembung kecil ujung paru tempat udara Oksigen & Karbon ditukar...', matchId: 'optC' },
+            { id: 'pq5', text: 'Zat gas kotor yang dilepaskan asap pabrik atau kendaraan ke udara...', matchId: 'optG' }
+        ];
+
+        const PODCAST_OPTIONS = [
+            { id: 'optA', text: 'Trakea' },
+            { id: 'optB', text: 'Kerongkongan' },
+            { id: 'optC', text: 'Alveolus' },
+            { id: 'optD', text: 'Silia Hidung' },
+            { id: 'optE', text: 'Usus Halus' },
+            { id: 'optF', text: 'Bronkus' },
+            { id: 'optG', text: 'Emisi Asap' }
+        ];
+
+        function PetualanganBhinneka() {
+            const [currentView, setCurrentView] = useState('intro'); 
+            const [unlockedLevel, setUnlockedLevel] = useState(1); 
+            const [correctCount, setCorrectCount] = useState(0); 
+            const [userData, setUserData] = useState({});
+            const [isMenuOpen, setIsMenuOpen] = useState(false);
+            const [isFullscreen, setIsFullscreen] = useState(false);
+            const [isMusicPlaying, setIsMusicPlaying] = useState(false);
+            
+            const [playerName, setPlayerName] = useState("");
+            const [playerSchool, setPlayerSchool] = useState("");
+
+            const audioRef = useRef(null);
+
+            useEffect(() => {
+                if (audioRef.current) {
+                    if (isMusicPlaying) {
+                        const playPromise = audioRef.current.play();
+                        if (playPromise !== undefined) {
+                            playPromise.catch(error => {
+                                console.log("Autoplay blocked/failed:", error);
+                                setIsMusicPlaying(false);
+                            });
+                        }
+                    } else {
+                        audioRef.current.pause();
+                    }
+                }
+            }, [isMusicPlaying]);
+
+            const toggleMusic = () => setIsMusicPlaying(!isMusicPlaying);
+
+            const handleStartGame = (name, school) => {
+                setPlayerName(name);
+                setPlayerSchool(school);
+                setCurrentView('tujuan_panduan'); 
+                setIsMusicPlaying(true); 
+            };
+
+            const handleLevelComplete = (levelNum) => {
+                if (levelNum < 5) {
+                    setUnlockedLevel(prev => Math.max(prev, levelNum + 1));
+                    setCurrentView('map');
+                } else {
+                    setCurrentView('end');
+                }
+            };
+
+            const startLevel = (levelNum) => {
+                setCurrentView(`level${levelNum}`);
+            };
+
+            const updateUserData = (key, value) => setUserData(prev => ({ ...prev, [key]: value }));
+            const incrementCorrect = () => setCorrectCount(prev => prev + 1);
+
+            const toggleFullscreen = () => {
+                if (!document.fullscreenElement) {
+                    document.documentElement.requestFullscreen().catch((e) => console.log(e));
+                    setIsFullscreen(true);
+                } else {
+                    if (document.exitFullscreen) {
+                        document.exitFullscreen();
+                        setIsFullscreen(false);
+                    }
+                }
+            };
+
+            const getBackgroundImage = () => {
+                return MAIN_BG_IMAGE;
+            };
+
+            let currentIslandName = "";
+            let currentMission = "";
+            let currentIcon = "";
+            if (currentView.startsWith('level')) {
+                const lvl = parseInt(currentView.replace('level', ''));
+                if (LEVEL_DATA[lvl]) {
+                    currentIslandName = LEVEL_DATA[lvl].title;
+                    currentMission = LEVEL_DATA[lvl].subtitle;
+                    const icons = ["", "🫁", "🩺", "🧪", "🚑", "🎓"];
+                    currentIcon = icons[lvl];
+                }
+            }
+
+            return (
+                <div className="h-screen w-screen font-sans text-gray-800 flex flex-col transition-all duration-700 ease-in-out overflow-hidden"
+                     style={{ 
+                       backgroundImage: `url(${getBackgroundImage()})`,
+                       backgroundSize: 'cover',
+                       backgroundPosition: 'center',
+                       backgroundAttachment: 'fixed',
+                     }}>
+                  
+                  <audio ref={audioRef} src={BACKSONG_URL} loop preload="auto" />
+                  <div className="fixed inset-0 bg-blue-900/10 pointer-events-none z-0 transition-opacity duration-700 backdrop-blur-[2px]"></div>
+
+                  <div className="flex flex-col w-full max-w-[1600px] mx-auto h-full relative z-10">
+                    
+                    {/* Header Top Bar */}
+                    <div className="flex-none z-40 bg-gradient-to-r from-sky-500 to-teal-500 p-2 md:p-3 xl:p-4 text-white flex justify-between items-center shadow-md rounded-b-2xl mx-2 mt-2 gap-2 border-b-4 border-sky-600">
+                        {/* Kiri: Logo & Menu */}
+                        <div className="flex items-center gap-2 md:gap-3 xl:gap-4 flex-shrink-0 w-1/4">
+                             <button onClick={() => setIsMenuOpen(!isMenuOpen)} className="p-1.5 xl:p-2 hover:bg-white/20 rounded-full transition">
+                               {isMenuOpen ? <Icons.X className="w-6 h-6 xl:w-8 xl:h-8" /> : <Icons.Menu className="w-6 h-6 xl:w-8 xl:h-8" />}
+                             </button>
+                             <img src={LOGO_IMAGE_URL} alt="Logo" className="w-8 h-8 xl:w-12 xl:h-12 object-contain drop-shadow-md hidden sm:block rounded-full border-2 border-white bg-white" />
+                             <div className="hidden lg:flex flex-col">
+                               <h1 className="font-extrabold text-lg xl:text-xl 2xl:text-2xl leading-none drop-shadow-md tracking-wide text-yellow-300">Akademi Dokter Cilik</h1>
+                             </div>
+                        </div>
+
+                        {/* Tengah: Nama Pulau & Misi */}
+                        <div className="flex-1 flex flex-col items-center justify-center text-center overflow-hidden">
+                            {currentIslandName ? (
+                                <>
+                                    <div className="flex items-center bg-white/20 px-3 md:px-5 py-1 xl:py-1.5 rounded-full text-xs md:text-base xl:text-xl font-bold text-white border border-white/30 shadow-inner whitespace-nowrap">
+                                        <span className="mr-1 xl:mr-2 text-base md:text-xl xl:text-2xl">{currentIcon}</span> {currentIslandName}
+                                    </div>
+                                    <div className="text-[10px] md:text-xs xl:text-sm font-bold text-yellow-200 mt-1 bg-black/20 px-3 md:px-5 py-0.5 xl:py-1 rounded-full truncate max-w-full shadow-inner">
+                                        {currentMission}
+                                    </div>
+                                </>
+                            ) : (
+                                <div className="flex flex-col items-center lg:hidden">
+                                    <h1 className="font-bold text-base leading-none drop-shadow-md tracking-wide text-yellow-300">Akademi Dokter Cilik</h1>
+                                    {playerName && <div className="text-[10px] text-sky-100 font-medium mt-1 bg-black/20 px-2 py-0.5 rounded-full">Dr. {playerName}</div>}
+                                </div>
+                            )}
+                        </div>
+
+                        {/* Kanan: Musik & Bintang */}
+                        <div className="flex items-center gap-2 md:gap-3 xl:gap-5 flex-shrink-0 w-1/4 justify-end">
+                            <button onClick={toggleMusic} className="p-1.5 xl:p-2 hover:bg-white/20 rounded-full transition">
+                               {isMusicPlaying ? <Icons.Volume2 className="w-5 h-5 md:w-6 md:h-6 xl:w-8 xl:h-8"/> : <Icons.VolumeX className="w-5 h-5 md:w-6 md:h-6 xl:w-8 xl:h-8"/>}
+                            </button>
+                            <div className="flex items-center gap-1.5 bg-black/30 px-3 py-1.5 xl:px-5 xl:py-2 rounded-full text-sm md:text-base xl:text-xl border border-white/20 shadow-inner">
+                              <Icons.Star className="w-4 h-4 md:w-5 md:h-5 xl:w-6 xl:h-6 text-yellow-400 fill-yellow-400 animate-pulse" />
+                              <span className="font-bold text-white">{correctCount}<span className="text-[10px] md:text-xs xl:text-sm text-sky-200 font-normal ml-1">/21</span></span>
+                            </div>
+                            <button onClick={toggleFullscreen} className="p-1.5 xl:p-2 hover:bg-white/20 rounded-full hidden sm:block transition">
+                               {isFullscreen ? <Icons.Minimize className="w-5 h-5 md:w-6 md:h-6 xl:w-8 xl:h-8"/> : <Icons.Maximize className="w-5 h-5 md:w-6 md:h-6 xl:w-8 xl:h-8"/>}
+                            </button>
+                        </div>
+                    </div>
+
+                    {/* Menu Overlay */}
+                    {isMenuOpen && (
+                      <div className="absolute top-[70px] md:top-[90px] xl:top-[100px] left-2 w-64 md:w-72 xl:w-80 bg-white/95 backdrop-blur-md shadow-2xl z-50 rounded-2xl border-4 border-sky-300 animate-fade-in overflow-hidden">
+                          <div className="p-4 xl:p-5 space-y-3 xl:space-y-4">
+                            <div className="font-extrabold text-sky-700 uppercase text-xs xl:text-sm tracking-wider mb-2 border-b-2 border-sky-100 pb-2">Navigasi Klinik</div>
+                            <button onClick={() => {setCurrentView('map'); setIsMenuOpen(false)}} className="w-full text-left p-3 rounded-xl flex items-center gap-3 xl:gap-4 hover:bg-sky-100 text-gray-700 font-bold text-sm md:text-base xl:text-lg transition-colors border border-transparent hover:border-sky-300">
+                               <Icons.Map className="w-5 h-5 xl:w-6 xl:h-6 text-sky-600" /> Peta Ruang Klinik
+                            </button>
+                            <button onClick={() => {setCurrentView('intro'); setIsMenuOpen(false)}} className="w-full text-left p-3 rounded-xl flex items-center gap-3 xl:gap-4 hover:bg-sky-100 text-gray-700 font-bold text-sm md:text-base xl:text-lg transition-colors border border-transparent hover:border-sky-300">
+                               <Icons.Home className="w-5 h-5 xl:w-6 xl:h-6 text-sky-600" /> Halaman Depan
+                            </button>
+                            <hr className="my-2 border-gray-200 border-2" />
+                            <button onClick={() => window.location.reload()} className="w-full text-left p-3 rounded-xl flex items-center gap-3 xl:gap-4 text-red-600 hover:bg-red-50 font-bold text-sm md:text-base xl:text-lg transition-colors border border-transparent hover:border-red-300">
+                              <Icons.RefreshCcw className="w-5 h-5 xl:w-6 xl:h-6" /> Mulai Ulang (Reset)
+                            </button>
+                          </div>
+                      </div>
+                    )}
+
+                    {/* Content Area */}
+                    <main className="flex-grow flex flex-col min-h-0 overflow-y-auto custom-scrollbar relative">
+                        <div className={`flex flex-col flex-grow w-full mx-auto p-2 md:p-4 xl:p-6 ${currentView === 'intro' || currentView === 'tujuan_panduan' || currentView === 'materi' || currentView === 'map' ? 'justify-center items-center' : ''}`}>
+                            {currentView === 'intro' && <IntroScreen onStart={handleStartGame} />}
+                            {currentView === 'tujuan_panduan' && <TujuanPanduanScreen onNext={() => setCurrentView('materi')} />}
+                            {currentView === 'materi' && <MateriScreen onNext={() => setCurrentView('map')} />}
+                            {currentView === 'map' && <MapScreen unlockedLevel={unlockedLevel} onLevelSelect={startLevel} onFinish={() => setCurrentView('end')} isCompleted={unlockedLevel > 5} />}
+                            {currentView === 'level1' && <Level1Sumatera onComplete={() => handleLevelComplete(1)} onCorrect={incrementCorrect} />}
+                            {currentView === 'level2' && <Level2Jawa onComplete={() => handleLevelComplete(2)} onCorrect={incrementCorrect} />}
+                            {currentView === 'level3' && <Level3Kalimantan onComplete={() => handleLevelComplete(3)} onCorrect={incrementCorrect} />}
+                            {currentView === 'level4' && <Level4Sulawesi onComplete={() => handleLevelComplete(4)} onCorrect={incrementCorrect} />}
+                            {currentView === 'level5' && <Level5Papua onComplete={() => handleLevelComplete(5)} saveRef={(val) => updateUserData('ref5', val)} saveData={updateUserData} />}
+                            {currentView === 'end' && <EndScreen userData={userData} correctCount={correctCount} playerName={playerName} playerSchool={playerSchool} onRestart={() => window.location.reload()} />}
+                        </div>
+                    </main>
+
+                  </div>
+                </div>
+            );
+        }
+
+        function IntroScreen({ onStart }) {
+            const [name, setName] = useState("");
+            const [school, setSchool] = useState("");
+            const [showError, setShowError] = useState(false);
+
+            const handleStartClick = () => {
+                if (name.trim().length > 0 && school.trim().length > 0) {
+                    onStart(name, school);
+                } else {
+                    setShowError(true);
+                    setTimeout(() => setShowError(false), 3000); 
+                }
+            };
+
+            return (
+                <div className="w-full flex flex-col justify-center items-center gap-4 xl:gap-6 animate-fade-in flex-1 min-h-0">
+                  <div className="flex flex-col md:flex-row items-center justify-center gap-4 xl:gap-8 bg-white/95 p-5 xl:p-8 rounded-3xl backdrop-blur-sm shadow-xl border-b-8 border-sky-400 w-full max-w-4xl xl:max-w-5xl">
+                    <div className="bg-sky-50 p-2 rounded-3xl border-4 border-sky-100 shadow-inner shrink-0">
+                        <img src={LOGO_IMAGE_URL} alt="Logo" className="w-32 md:w-40 xl:w-48 h-auto object-contain animate-bounce-slow drop-shadow-xl rounded-2xl" />
+                    </div>
+                    <div className="text-center md:text-left">
+                        <h2 className="text-4xl md:text-5xl xl:text-6xl font-black text-sky-800 drop-shadow-sm leading-tight tracking-wide">Akademi Dokter Cilik</h2>
+                        <div className="flex flex-col sm:flex-row items-center gap-2 mt-3 xl:mt-5">
+                            <p className="text-sm md:text-base xl:text-xl text-teal-700 font-extrabold bg-teal-100 inline-block px-5 py-2 xl:py-2.5 rounded-full border-2 border-teal-300 shadow-sm uppercase tracking-wide">Spesialis Paru-Paru!</p>
+                            <p className="text-sm md:text-base xl:text-xl text-sky-700 font-extrabold bg-sky-100 inline-block px-5 py-2 xl:py-2.5 rounded-full border-2 border-sky-300 shadow-sm uppercase tracking-wide">IPAS Kelas 5 SD</p>
+                        </div>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col lg:flex-row w-full max-w-4xl xl:max-w-5xl gap-4 xl:gap-6 h-auto">
+                    <div className="flex-1 bg-white/95 p-6 xl:p-8 rounded-3xl shadow-xl border-4 border-sky-200 backdrop-blur-md flex flex-col justify-center relative overflow-hidden">
+                        <div className="absolute -right-10 -top-10 text-9xl opacity-5">🩺</div>
+                        <p className="text-gray-700 text-sm md:text-base xl:text-xl leading-relaxed xl:leading-loose font-bold relative z-10">
+                            "Halo Calon Dokter Cilik! Ruang Gawat Darurat sedang sibuk karena banyak warga kota yang mengalami gangguan pernapasan akibat polusi dan kebiasaan buruk.
+                            <br/><br/>
+                            Hari ini, kamu memiliki <span className="text-red-600 font-black">Misi Penyelamatan</span>. Selesaikan tugas medis di 5 klinik berbeda untuk belajar tentang fungsi organ pernapasan, cara mendiagnosis, dan meresepkan solusi jitu. Buktikan kamu layak menjadi <span className="text-sky-700 font-black">Dokter Spesialis Paru yang hebat!</span>"
+                        </p>
+                    </div>
+
+                    <div className="flex-1 w-full bg-teal-50/95 p-6 xl:p-8 rounded-3xl border-4 border-teal-300 shadow-xl relative flex flex-col justify-center">
+                        <h3 className="font-black text-teal-800 mb-5 flex items-center justify-center gap-3 text-base md:text-xl xl:text-2xl uppercase tracking-wider border-b-2 border-teal-200 pb-3 xl:pb-4">
+                            <Icons.Users className="w-6 h-6 xl:w-8 xl:h-8" /> Pendaftaran Calon Dokter
+                        </h3>
+                        <div className="space-y-5">
+                            <div className="relative">
+                                <span className="absolute left-4 top-1/2 transform -translate-y-1/2 w-5 h-5 xl:w-7 xl:h-7 text-teal-500"><Icons.User className="w-5 h-5 xl:w-7 xl:h-7"/></span>
+                                <input type="text" placeholder="Tulis nama dokter..." className={`w-full pl-12 xl:pl-14 p-4 xl:p-5 text-sm md:text-base xl:text-xl rounded-2xl border-4 outline-none font-bold text-gray-800 transition-colors shadow-inner ${showError && name.length === 0 ? 'border-red-400 bg-red-50' : 'border-teal-200 focus:border-teal-500 focus:bg-white'}`} value={name} onChange={(e) => setName(e.target.value)} />
+                            </div>
+                            <div className="relative">
+                                <span className="absolute left-4 top-1/2 transform -translate-y-1/2 w-5 h-5 xl:w-7 xl:h-7 text-teal-500"><Icons.School className="w-5 h-5 xl:w-7 xl:h-7"/></span>
+                                <input type="text" placeholder="Tulis asal klinik/sekolahmu..." className={`w-full pl-12 xl:pl-14 p-4 xl:p-5 text-sm md:text-base xl:text-xl rounded-2xl border-4 outline-none font-bold text-gray-800 transition-colors shadow-inner ${showError && school.length === 0 ? 'border-red-400 bg-red-50' : 'border-teal-200 focus:border-teal-500 focus:bg-white'}`} value={school} onChange={(e) => setSchool(e.target.value)} />
+                            </div>
+                        </div>
+                        
+                        {showError && (
+                          <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-[90%] bg-red-100 border-4 border-red-500 text-red-800 px-5 py-4 rounded-2xl flex flex-col items-center justify-center text-sm xl:text-xl text-center shadow-2xl z-20 font-black animate-pop-in">
+                              <span className="text-3xl mb-2">🛑</span> Isi Nama & Sekolah dulu ya, Dokter!
+                          </div>
+                        )}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col-reverse md:flex-row items-center justify-between w-full max-w-4xl xl:max-w-5xl gap-4 mt-2">
+                    <div className="text-xs xl:text-base text-gray-700 bg-white/90 px-5 py-3 xl:py-4 rounded-2xl shadow-md border-2 border-white/50 backdrop-blur-sm text-center md:text-left leading-relaxed font-bold">
+                        <span className="text-sky-800 font-black uppercase tracking-wider">Ide Pengembang: Abdul Rahmat, S.Pd</span><br/>
+                        SDN 011 Balikpapan Tengah
+                    </div>
+
+                    <button onClick={handleStartClick} className="bg-gradient-to-b from-teal-500 to-teal-700 text-white font-black hover:from-teal-400 hover:to-teal-600 transition-all border-b-8 border-teal-900 active:border-b-0 py-4 xl:py-5 px-10 xl:px-14 rounded-[2rem] shadow-xl active:shadow-none active:translate-y-2 flex items-center gap-3 justify-center text-lg md:text-xl xl:text-3xl w-full md:w-auto uppercase tracking-widest">
+                        Mulai Praktik <Icons.ArrowRight className="w-6 h-6 xl:w-8 xl:h-8" />
+                    </button>
+                  </div>
+                </div>
+            );
+        }
+
+        function TujuanPanduanScreen({ onNext }) {
+            const [activeModal, setActiveModal] = useState(null);
+
+            const closeModal = () => setActiveModal(null);
+
+            return (
+                <div className="w-full h-full flex flex-col justify-center items-center animate-fade-in flex-1 min-h-0 relative">
+                    <div className="bg-white/95 p-6 md:p-10 xl:p-12 rounded-[2rem] shadow-2xl border-4 border-sky-300 backdrop-blur-md w-full max-w-4xl flex flex-col relative overflow-hidden">
+                        <div className="absolute top-0 right-0 w-32 h-32 bg-sky-100 rounded-bl-[100%] opacity-50 z-0 pointer-events-none"></div>
+                        
+                        <div className="text-center border-b-4 border-sky-100 pb-4 xl:pb-6 mb-6 xl:mb-8 flex-shrink-0 relative z-10">
+                            <h2 className="text-3xl md:text-5xl xl:text-6xl font-black text-sky-900 uppercase tracking-widest drop-shadow-sm">Buku Panduan Dokter</h2>
+                            <p className="text-base md:text-lg xl:text-2xl text-sky-700 font-bold mt-2 xl:mt-3">Pilih menu di bawah ini untuk memahami tugas belajarmu!</p>
+                        </div>
+                        
+                        <div className="flex flex-col gap-5 md:gap-6 justify-center items-center flex-1 my-4 relative z-10 w-full max-w-2xl mx-auto">
+                            <button onClick={() => setActiveModal('tujuan')} className="w-full bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white font-black py-5 md:py-6 px-6 md:px-8 rounded-2xl shadow-[0_8px_0_#1e3a8a] active:shadow-none active:translate-y-2 transition-all flex items-center justify-between text-xl md:text-2xl xl:text-3xl border-2 border-sky-300 group">
+                                <span className="flex items-center gap-4"><div className="bg-white/20 p-2 rounded-xl group-hover:scale-110 transition-transform"><Icons.CheckCircle className="w-8 h-8 md:w-10 md:h-10" /></div> Tujuan Pembelajaran</span>
+                                <Icons.ArrowRight className="w-8 h-8 md:w-10 md:h-10 opacity-70 group-hover:opacity-100 group-hover:translate-x-2 transition-all" />
+                            </button>
+
+                            <button onClick={() => setActiveModal('panduan')} className="w-full bg-gradient-to-r from-teal-500 to-green-600 hover:from-teal-400 hover:to-green-500 text-white font-black py-5 md:py-6 px-6 md:px-8 rounded-2xl shadow-[0_8px_0_#064e3b] active:shadow-none active:translate-y-2 transition-all flex items-center justify-between text-xl md:text-2xl xl:text-3xl border-2 border-teal-300 group">
+                                <span className="flex items-center gap-4"><div className="bg-white/20 p-2 rounded-xl group-hover:scale-110 transition-transform"><Icons.Map className="w-8 h-8 md:w-10 md:h-10" /></div> Aturan Praktik Klinik</span>
+                                <Icons.ArrowRight className="w-8 h-8 md:w-10 md:h-10 opacity-70 group-hover:opacity-100 group-hover:translate-x-2 transition-all" />
+                            </button>
+                        </div>
+                        
+                        <div className="mt-8 pt-6 xl:mt-10 xl:pt-8 border-t-4 border-gray-100 text-center flex-shrink-0 relative z-10">
+                            <button onClick={onNext} className="bg-slate-800 text-white font-black hover:bg-slate-700 transition-all border-b-8 border-slate-900 active:border-b-0 py-4 px-12 xl:py-5 xl:px-16 text-xl md:text-2xl xl:text-3xl rounded-[2rem] shadow-xl active:shadow-none active:translate-y-2 inline-flex items-center gap-3 uppercase tracking-widest">
+                                Masuk ke Pusat Pelatihan <Icons.ArrowRight className="w-6 h-6 xl:w-8 xl:h-8" />
+                            </button>
+                        </div>
+                    </div>
+
+                    {/* Modals */}
+                    {activeModal && (
+                        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/80 backdrop-blur-md animate-fade-in" onClick={closeModal}>
+                            <div className="bg-white w-full max-w-4xl rounded-[2rem] shadow-2xl border-4 border-sky-400 overflow-hidden flex flex-col max-h-[90vh] animate-pop-in" onClick={e => e.stopPropagation()}>
+                                <div className="flex justify-between items-center p-5 md:p-8 border-b-4 border-sky-100 bg-sky-50">
+                                    <h3 className="font-black text-2xl md:text-3xl xl:text-4xl text-sky-900 flex items-center gap-3 uppercase tracking-wide">
+                                        {activeModal === 'tujuan' && <><Icons.CheckCircle className="w-8 h-8 md:w-10 md:h-10 text-sky-600"/> Tujuan Belajar</>}
+                                        {activeModal === 'panduan' && <><Icons.Map className="w-8 h-8 md:w-10 md:h-10 text-teal-600"/> Aturan Praktik Klinik</>}
+                                    </h3>
+                                    <button onClick={closeModal} className="p-3 bg-white hover:bg-red-100 hover:text-red-600 rounded-full transition-colors shadow-sm border-2 border-gray-200">
+                                        <Icons.X className="w-6 h-6 md:w-8 md:h-8" />
+                                    </button>
+                                </div>
+                                
+                                <div className="p-6 md:p-10 overflow-y-auto custom-scrollbar flex-1 bg-white">
+                                    {activeModal === 'tujuan' && (
+                                        <div className="bg-sky-50 p-6 xl:p-10 rounded-3xl shadow-inner border-2 border-sky-200 space-y-6">
+                                            <div className="flex gap-5 items-start bg-white p-5 xl:p-8 rounded-2xl border-2 border-sky-100 shadow-md transform hover:-translate-y-1 transition-transform">
+                                                <div className="bg-sky-500 text-white font-black rounded-2xl w-14 h-14 md:w-16 md:h-16 flex items-center justify-center flex-shrink-0 text-2xl md:text-3xl shadow-lg border-2 border-sky-300">🎯</div>
+                                                <p className="text-gray-800 font-bold text-lg md:text-xl xl:text-3xl leading-relaxed mt-1">Murid dapat merefleksikan sistem pernapasan manusia yang dikaitkan dengan cara menjaga kesehatan organ tubuhnya dengan benar.</p>
+                                            </div>
+                                        </div>
+                                    )}
+
+                                    {activeModal === 'panduan' && (
+                                        <div className="bg-teal-50 p-6 xl:p-10 rounded-3xl shadow-inner border-2 border-teal-200 flex flex-col justify-center">
+                                            <ul className="text-lg md:text-xl xl:text-2xl text-gray-700 space-y-5 md:space-y-6 font-bold">
+                                                <li className="flex items-start gap-4 xl:gap-5 bg-white p-5 md:p-6 rounded-2xl border-2 border-teal-100 shadow-md hover:-translate-y-1 transition-transform">
+                                                    <div className="bg-teal-100 p-2 rounded-xl text-teal-600 border border-teal-200 shrink-0"><Icons.ArrowRight className="w-6 h-6 md:w-8 md:h-8" /></div>
+                                                    <span className="mt-1"><b>Tahap 1:</b> Masuk <b>Pusat Pelatihan Medis</b> untuk tonton 2 video animasi & baca Rangkuman Materi pernapasan. Kerjakan latihan di dalamnya!</span>
+                                                </li>
+                                                <li className="flex items-start gap-4 xl:gap-5 bg-white p-5 md:p-6 rounded-2xl border-2 border-teal-100 shadow-md hover:-translate-y-1 transition-transform">
+                                                    <div className="bg-teal-100 p-2 rounded-xl text-teal-600 border border-teal-200 shrink-0"><Icons.ArrowRight className="w-6 h-6 md:w-8 md:h-8" /></div>
+                                                    <span className="mt-1"><b>Tahap 2:</b> Buka <b>Peta Rumah Sakit</b> dan bantu pasien di 4 klinik berbeda dengan memecahkan diagnosis penyakit dan resep medis.</span>
+                                                </li>
+                                                <li className="flex items-start gap-4 xl:gap-5 bg-white p-5 md:p-6 rounded-2xl border-2 border-teal-100 shadow-md hover:-translate-y-1 transition-transform">
+                                                    <div className="bg-teal-100 p-2 rounded-xl text-teal-600 border border-teal-200 shrink-0"><Icons.ArrowRight className="w-6 h-6 md:w-8 md:h-8" /></div>
+                                                    <span className="mt-1"><b>Tahap 3:</b> Kumpulkan total 21 bintang sempurna! Di akhir, ambil sumpah janjimu untuk menjaga paru-parumu sendiri.</span>
+                                                </li>
+                                            </ul>
+                                        </div>
+                                    )}
+                                </div>
+                                <div className="p-5 md:p-8 border-t-4 border-sky-100 bg-sky-50 text-center">
+                                    <button onClick={closeModal} className="bg-sky-600 hover:bg-sky-700 text-white font-black py-4 px-12 rounded-2xl transition-colors shadow-[0_6px_0_#0369a1] active:shadow-none active:translate-y-2 text-xl xl:text-2xl uppercase tracking-widest">Siap Laksanakan!</button>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
+        function MateriScreen({ onNext }) {
+            const [activeTab, setActiveTab] = useState(null); 
+            
+            const [activeVideoTab, setActiveVideoTab] = useState('video1'); 
+            const [videoAnswers1, setVideoAnswers1] = useState({});
+            const [videoQuizSubmitted1, setVideoQuizSubmitted1] = useState(false);
+            const [videoAnswers2, setVideoAnswers2] = useState({});
+            const [videoQuizSubmitted2, setVideoQuizSubmitted2] = useState(false);
+
+            const shuffledPodcastOptions = useMemo(() => shuffleArray(PODCAST_OPTIONS), []);
+            const [podcastDropped, setPodcastDropped] = useState({});
+            const [podcastSelected, setPodcastSelected] = useState(null);
+            const [podcastDragOver, setPodcastDragOver] = useState(null);
+            const [podcastSubmitted, setPodcastSubmitted] = useState(false);
+            const [podcastFeedback, setPodcastFeedback] = useState("");
+
+            const handlePodcastDragStart = (e, opt) => { e.dataTransfer.setData("opt", JSON.stringify(opt)); };
+            const handlePodcastDrop = (e, qId) => {
+                e.preventDefault();
+                setPodcastDragOver(null);
+                const optData = e.dataTransfer.getData("opt");
+                if (optData) {
+                    const opt = JSON.parse(optData);
+                    setPodcastDropped(prev => ({ ...prev, [qId]: opt }));
+                    setPodcastFeedback("");
+                }
+            };
+            const handlePodcastRemove = (qId) => {
+                setPodcastDropped(prev => { const newD = {...prev}; delete newD[qId]; return newD; });
+                setPodcastFeedback("");
+            };
+            const handlePodcastOptClick = (opt) => setPodcastSelected(podcastSelected?.id === opt.id ? null : opt);
+            const handlePodcastTargetClick = (qId) => {
+                if (podcastSelected) {
+                    setPodcastDropped(prev => ({...prev, [qId]: podcastSelected}));
+                    setPodcastSelected(null);
+                    setPodcastFeedback("");
+                } else if (podcastDropped[qId]) {
+                    handlePodcastRemove(qId);
+                }
+            };
+            const checkPodcastAnswer = () => {
+                if (Object.keys(podcastDropped).length < PODCAST_QUESTIONS.length) {
+                    setPodcastFeedback("Pasangkan semua pernyataan terlebih dahulu ya, Dokter!");
+                    return;
+                }
+                let allCorrect = true;
+                PODCAST_QUESTIONS.forEach(q => {
+                    if (podcastDropped[q.id]?.id !== q.matchId) allCorrect = false;
+                });
+                if (allCorrect) {
+                    playSfx('correct');
+                    setPodcastSubmitted(true);
+                    setPodcastFeedback("");
+                } else {
+                    playSfx('incorrect');
+                    setPodcastFeedback("Masih ada diagnosis istilah yang belum tepat. Silakan periksa kembali!");
+                }
+            };
+
+            return (
+                <div className="w-full h-full flex flex-col justify-center items-center animate-fade-in flex-1 min-h-0">
+                  <div className="bg-white/95 p-6 md:p-8 xl:p-10 rounded-[2rem] shadow-2xl border-4 border-sky-300 backdrop-blur-md w-full max-w-5xl xl:max-w-6xl flex flex-col flex-1 min-h-0 relative overflow-hidden">
+                      
+                      {activeTab === null ? (
+                          <div className="flex flex-col gap-5 md:gap-8 justify-center items-center flex-1 w-full my-auto z-10 relative">
+                              <h2 className="text-3xl md:text-5xl xl:text-6xl font-black text-sky-900 uppercase tracking-widest mb-4 xl:mb-8 text-center drop-shadow-sm">Pusat Pelatihan Medis</h2>
+                              
+                              <button onClick={() => setActiveTab('video')} className="w-full max-w-2xl bg-gradient-to-r from-red-500 to-rose-600 hover:from-red-400 hover:to-rose-500 text-white font-black py-6 md:py-8 px-8 md:px-10 rounded-3xl shadow-[0_8px_0_#9f1239] active:shadow-none active:translate-y-2 transition-all flex items-center justify-between text-xl md:text-3xl xl:text-4xl border-2 border-red-300 group">
+                                  <span className="flex items-center gap-4 md:gap-6"><div className="bg-white/20 p-3 rounded-2xl group-hover:scale-110 transition-transform"><span className="text-4xl md:text-5xl">🎥</span></div> Rekaman Medis (Video)</span>
+                                  <Icons.ArrowRight className="w-8 h-8 md:w-12 md:h-12 opacity-80 group-hover:opacity-100 group-hover:translate-x-2 transition-all" />
+                              </button>
+
+                              <button onClick={() => setActiveTab('rangkuman')} className="w-full max-w-2xl bg-gradient-to-r from-teal-500 to-emerald-600 hover:from-teal-400 hover:to-emerald-500 text-white font-black py-6 md:py-8 px-8 md:px-10 rounded-3xl shadow-[0_8px_0_#065f46] active:shadow-none active:translate-y-2 transition-all flex items-center justify-between text-xl md:text-3xl xl:text-4xl border-2 border-teal-300 group mt-2">
+                                  <span className="flex items-center gap-4 md:gap-6"><div className="bg-white/20 p-3 rounded-2xl group-hover:scale-110 transition-transform"><span className="text-4xl md:text-5xl">📝</span></div> Rangkuman Materi</span>
+                                  <Icons.ArrowRight className="w-8 h-8 md:w-12 md:h-12 opacity-80 group-hover:opacity-100 group-hover:translate-x-2 transition-all" />
+                              </button>
+                          </div>
+                      ) : (
+                          <div className="flex flex-col flex-1 min-h-0 w-full relative z-10">
+                              <div className="flex justify-between items-center mb-6 border-b-4 border-slate-200 pb-4 flex-shrink-0">
+                                  <button onClick={() => setActiveTab(null)} className="bg-slate-200 hover:bg-slate-300 text-slate-800 font-black py-3 px-6 rounded-2xl flex items-center gap-2 transition-colors text-base md:text-xl shadow-md border-2 border-slate-300 uppercase tracking-widest active:scale-95">
+                                      <Icons.ArrowRight className="w-6 h-6 rotate-180" /> Batal
+                                  </button>
+                                  <h3 className="font-black text-sky-900 text-xl md:text-3xl xl:text-4xl hidden sm:block uppercase tracking-wider bg-sky-100 px-6 py-2 rounded-full border-2 border-sky-200">
+                                      {activeTab === 'video' ? '🎥 Rekaman Medis (Video)' : '📝 Rangkuman Materi'}
+                                  </h3>
+                              </div>
+
+                              <div className="flex-1 overflow-y-auto custom-scrollbar p-2 md:p-6 flex flex-col bg-white rounded-3xl border-2 border-slate-100 shadow-inner">
+                                  
+                                  {activeTab === 'video' && (
+                                      <div className="w-full flex flex-col animate-fade-in space-y-8 pb-8">
+                                          <div className="flex justify-center gap-4 border-b-4 border-red-100 pb-6 flex-wrap">
+                                              <button onClick={() => setActiveVideoTab('video1')} className={`py-3 md:py-4 px-6 md:px-10 rounded-full font-black text-sm md:text-xl xl:text-2xl transition-all border-4 shadow-md ${activeVideoTab === 'video1' ? 'bg-red-600 text-white border-red-800 scale-105' : 'bg-red-50 text-red-700 border-red-200 hover:bg-red-100'}`}>
+                                                  🫁 Organ Anatomi
+                                              </button>
+                                              <button onClick={() => setActiveVideoTab('video2')} className={`py-3 md:py-4 px-6 md:px-10 rounded-full font-black text-sm md:text-xl xl:text-2xl transition-all border-4 shadow-md ${activeVideoTab === 'video2' ? 'bg-red-600 text-white border-red-800 scale-105' : 'bg-red-50 text-red-700 border-red-200 hover:bg-red-100'}`}>
+                                                  🛡️ Penyakit Paru
+                                              </button>
+                                          </div>
+
+                                          {activeVideoTab === 'video1' && (
+                                            <div className="animate-fade-in space-y-8 mt-6">
+                                                <div className="w-full max-w-4xl mx-auto bg-red-50 border-l-8 border-red-600 p-5 xl:p-8 rounded-2xl shadow-sm flex items-center gap-4">
+                                                  <div className="bg-red-200 p-3 rounded-xl shrink-0"><Icons.BookOpen className="w-8 h-8 xl:w-10 xl:h-10 text-red-700" /></div>
+                                                  <p className="text-base md:text-xl xl:text-2xl font-bold text-red-900 leading-relaxed">Simak animasi berikut tentang organ anatomi sistem pernapasan dan pahami cara kerjanya.</p>
+                                              </div>
+                                              <div className="w-full max-w-4xl mx-auto aspect-video rounded-[2rem] overflow-hidden shadow-2xl border-8 border-red-300 flex-shrink-0 bg-black">
+                                                  <iframe
+                                                      className="w-full h-full"
+                                                      src="https://www.youtube.com/embed/AKW3Zen8DD4?si=2E32CDsFwpmTQug0" 
+                                                      title="YouTube video player"
+                                                      frameBorder="0"
+                                                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                                                      allowFullScreen
+                                                  ></iframe>
+                                              </div>
+
+                                              <div className="w-full max-w-4xl mx-auto bg-slate-50 p-6 xl:p-10 rounded-[2rem] border-4 border-slate-200 shadow-md flex-shrink-0 mt-8">
+                                                  <h4 className="font-black text-slate-800 mb-6 text-xl md:text-3xl xl:text-4xl flex items-center gap-3 uppercase tracking-wide border-b-4 border-slate-200 pb-4"><span className="text-4xl">✏️</span> Uji Kompetensi Anatomi</h4>
+                                                    <div className="space-y-5 xl:space-y-8 mt-6">
+                                                        {VIDEO1_QUESTIONS.map((q, qIndex) => (
+                                                            <div key={q.id} className="bg-white p-5 xl:p-8 rounded-2xl border-2 border-slate-300 shadow-sm hover:shadow-md transition-shadow">
+                                                                <p className="font-bold text-slate-800 mb-4 text-base md:text-xl xl:text-2xl whitespace-pre-wrap leading-relaxed">{q.text}</p>
+                                                                <div className="space-y-3 xl:space-y-4">
+                                                                    {q.options.map((opt, oIdx) => {
+                                                                        const isSelected = videoAnswers1[q.id] === oIdx;
+                                                                        const isCorrect = q.correct === oIdx;
+                                                                        const showResult = videoQuizSubmitted1;
+                                                                        
+                                                                        let btnClass = "w-full text-left p-4 xl:p-5 rounded-xl border-4 text-base md:text-xl xl:text-2xl font-bold transition-all flex items-start gap-4 ";
+                                                                        if (showResult) {
+                                                                            if (isCorrect) btnClass += "bg-emerald-50 border-emerald-500 text-emerald-800";
+                                                                            else if (isSelected && !isCorrect) btnClass += "bg-rose-50 border-rose-500 text-rose-800 line-through";
+                                                                            else btnClass += "bg-slate-50 border-slate-200 text-slate-400 opacity-50";
+                                                                        } else {
+                                                                            btnClass += isSelected ? "bg-red-600 border-red-800 text-white shadow-inner scale-[1.01]" : "bg-white border-slate-300 text-slate-700 hover:border-red-400 hover:bg-red-50";
+                                                                        }
+
+                                                                        return (
+                                                                            <button 
+                                                                                key={oIdx} 
+                                                                                disabled={videoQuizSubmitted1}
+                                                                                onClick={() => setVideoAnswers1(prev => ({...prev, [q.id]: oIdx}))}
+                                                                                className={btnClass}
+                                                                            >
+                                                                                <div className={`shrink-0 w-8 h-8 rounded-full border-4 flex items-center justify-center mt-0.5 ${isSelected && !showResult ? 'border-white' : 'border-current'}`}>
+                                                                                   {isSelected && !showResult && <div className="w-3 h-3 bg-white rounded-full"></div>}
+                                                                                </div>
+                                                                                <span className="flex-1 leading-snug">{opt}</span>
+                                                                                {showResult && isCorrect && <Icons.CheckCircle className="w-7 h-7 xl:w-10 xl:h-10 text-emerald-600 flex-shrink-0" />}
+                                                                                {showResult && isSelected && !isCorrect && <Icons.X className="w-7 h-7 xl:w-10 xl:h-10 text-rose-600 flex-shrink-0" />}
+                                                                            </button>
+                                                                        );
+                                                                    })}
+                                                                </div>
+                                                            </div>
+                                                        ))}
+                                                    </div>
+                                                    {!videoQuizSubmitted1 ? (
+                                                        <button 
+                                                            onClick={() => {
+                                                                setVideoQuizSubmitted1(true);
+                                                                const isAllCorrect = VIDEO1_QUESTIONS.every(q => videoAnswers1[q.id] === q.correct);
+                                                                if (isAllCorrect) playSfx('correct'); else playSfx('incorrect');
+                                                            }}
+                                                            disabled={Object.keys(videoAnswers1).length < VIDEO1_QUESTIONS.length}
+                                                            className="mt-8 bg-red-600 hover:bg-red-700 disabled:bg-slate-300 disabled:text-slate-500 disabled:shadow-none text-white font-black py-4 px-8 xl:py-5 xl:px-12 rounded-2xl w-full transition-all text-lg md:text-2xl xl:text-3xl shadow-[0_6px_0_#9f1239] active:shadow-none active:translate-y-2 uppercase tracking-widest"
+                                                        >
+                                                            Kunci Jawaban Ujian
+                                                        </button>
+                                                    ) : (
+                                                        <div className="mt-8 text-center bg-white p-6 rounded-2xl border-4 border-red-200 shadow-inner">
+                                                            <p className="font-black text-slate-800 mb-4 text-lg md:text-2xl xl:text-3xl">Ujian selesai! Tinjau kembali rekam medismu.</p>
+                                                            <button onClick={() => {setVideoAnswers1({}); setVideoQuizSubmitted1(false);}} className="text-red-600 font-black underline hover:text-red-800 text-base md:text-xl xl:text-2xl flex items-center justify-center gap-2 mx-auto">
+                                                                <Icons.RefreshCcw className="w-6 h-6" /> Ulangi Ujian
+                                                            </button>
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            </div>
+                                          )}
+
+                                          {activeVideoTab === 'video2' && (
+                                            <div className="animate-fade-in space-y-8 mt-6">
+                                                <div className="w-full max-w-4xl mx-auto bg-red-50 border-l-8 border-red-600 p-5 xl:p-8 rounded-2xl shadow-sm flex items-center gap-4">
+                                                  <div className="bg-red-200 p-3 rounded-xl shrink-0"><Icons.BookOpen className="w-8 h-8 xl:w-10 xl:h-10 text-red-700" /></div>
+                                                  <p className="text-base md:text-xl xl:text-2xl font-bold text-red-900 leading-relaxed">Simak animasi berikut tentang apa saja jenis penyakit pernapasan dan bagaimana kita sebagai dokter bisa menyarankan cara pencegahannya.</p>
+                                              </div>
+                                              <div className="w-full max-w-4xl mx-auto aspect-video rounded-[2rem] overflow-hidden shadow-2xl border-8 border-red-300 flex-shrink-0 bg-black">
+                                                  <iframe
+                                                      className="w-full h-full"
+                                                      src="https://www.youtube.com/embed/3HRDOa8jomA?si=z2OJxmnYzNFcf45a" 
+                                                      title="YouTube video player"
+                                                      frameBorder="0"
+                                                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                                                      allowFullScreen
+                                                  ></iframe>
+                                              </div>
+
+                                              <div className="w-full max-w-4xl mx-auto bg-slate-50 p-6 xl:p-10 rounded-[2rem] border-4 border-slate-200 shadow-md flex-shrink-0 mt-8">
+                                                  <h4 className="font-black text-slate-800 mb-6 text-xl md:text-3xl xl:text-4xl flex items-center gap-3 uppercase tracking-wide border-b-4 border-slate-200 pb-4"><span className="text-4xl">✏️</span> Uji Kompetensi Penyakit</h4>
+                                                    <div className="space-y-5 xl:space-y-8 mt-6">
+                                                        {VIDEO2_QUESTIONS.map((q, qIndex) => (
+                                                            <div key={q.id} className="bg-white p-5 xl:p-8 rounded-2xl border-2 border-slate-300 shadow-sm hover:shadow-md transition-shadow">
+                                                                <p className="font-bold text-slate-800 mb-4 text-base md:text-xl xl:text-2xl whitespace-pre-wrap leading-relaxed">{q.text}</p>
+                                                                <div className="space-y-3 xl:space-y-4">
+                                                                    {q.options.map((opt, oIdx) => {
+                                                                        const isSelected = videoAnswers2[q.id] === oIdx;
+                                                                        const isCorrect = q.correct === oIdx;
+                                                                        const showResult = videoQuizSubmitted2;
+                                                                        
+                                                                        let btnClass = "w-full text-left p-4 xl:p-5 rounded-xl border-4 text-base md:text-xl xl:text-2xl font-bold transition-all flex items-start gap-4 ";
+                                                                        if (showResult) {
+                                                                            if (isCorrect) btnClass += "bg-emerald-50 border-emerald-500 text-emerald-800";
+                                                                            else if (isSelected && !isCorrect) btnClass += "bg-rose-50 border-rose-500 text-rose-800 line-through";
+                                                                            else btnClass += "bg-slate-50 border-slate-200 text-slate-400 opacity-50";
+                                                                        } else {
+                                                                            btnClass += isSelected ? "bg-red-600 border-red-800 text-white shadow-inner scale-[1.01]" : "bg-white border-slate-300 text-slate-700 hover:border-red-400 hover:bg-red-50";
+                                                                        }
+
+                                                                        return (
+                                                                            <button 
+                                                                                key={oIdx} 
+                                                                                disabled={videoQuizSubmitted2}
+                                                                                onClick={() => setVideoAnswers2(prev => ({...prev, [q.id]: oIdx}))}
+                                                                                className={btnClass}
+                                                                            >
+                                                                                <div className={`shrink-0 w-8 h-8 rounded-full border-4 flex items-center justify-center mt-0.5 ${isSelected && !showResult ? 'border-white' : 'border-current'}`}>
+                                                                                   {isSelected && !showResult && <div className="w-3 h-3 bg-white rounded-full"></div>}
+                                                                                </div>
+                                                                                <span className="flex-1 leading-snug">{opt}</span>
+                                                                                {showResult && isCorrect && <Icons.CheckCircle className="w-7 h-7 xl:w-10 xl:h-10 text-emerald-600 flex-shrink-0" />}
+                                                                                {showResult && isSelected && !isCorrect && <Icons.X className="w-7 h-7 xl:w-10 xl:h-10 text-rose-600 flex-shrink-0" />}
+                                                                            </button>
+                                                                        );
+                                                                    })}
+                                                                </div>
+                                                            </div>
+                                                        ))}
+                                                    </div>
+                                                    {!videoQuizSubmitted2 ? (
+                                                        <button 
+                                                            onClick={() => {
+                                                                setVideoQuizSubmitted2(true);
+                                                                const isAllCorrect = VIDEO2_QUESTIONS.every(q => videoAnswers2[q.id] === q.correct);
+                                                                if (isAllCorrect) playSfx('correct'); else playSfx('incorrect');
+                                                            }}
+                                                            disabled={Object.keys(videoAnswers2).length < VIDEO2_QUESTIONS.length}
+                                                            className="mt-8 bg-red-600 hover:bg-red-700 disabled:bg-slate-300 disabled:text-slate-500 disabled:shadow-none text-white font-black py-4 px-8 xl:py-5 xl:px-12 rounded-2xl w-full transition-all text-lg md:text-2xl xl:text-3xl shadow-[0_6px_0_#9f1239] active:shadow-none active:translate-y-2 uppercase tracking-widest"
+                                                        >
+                                                            Kunci Jawaban Ujian
+                                                        </button>
+                                                    ) : (
+                                                        <div className="mt-8 text-center bg-white p-6 rounded-2xl border-4 border-red-200 shadow-inner">
+                                                            <p className="font-black text-slate-800 mb-4 text-lg md:text-2xl xl:text-3xl">Ujian selesai! Tinjau kembali rekam medismu.</p>
+                                                            <button onClick={() => {setVideoAnswers2({}); setVideoQuizSubmitted2(false);}} className="text-red-600 font-black underline hover:text-red-800 text-base md:text-xl xl:text-2xl flex items-center justify-center gap-2 mx-auto">
+                                                                <Icons.RefreshCcw className="w-6 h-6" /> Ulangi Ujian
+                                                            </button>
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            </div>
+                                          )}
+                                      </div>
+                                  )}
+
+                                  {activeTab === 'rangkuman' && (
+                                      <div className="w-full flex flex-col animate-fade-in space-y-8 pb-8">
+                                          <div className="w-full max-w-4xl mx-auto bg-teal-50 border-l-8 border-teal-600 p-5 xl:p-8 rounded-2xl shadow-sm flex items-center gap-4">
+                                              <div className="bg-teal-200 p-3 rounded-xl shrink-0"><Icons.BookOpen className="w-8 h-8 xl:w-10 xl:h-10 text-teal-700" /></div>
+                                              <p className="text-base md:text-xl xl:text-2xl font-bold text-teal-900 leading-relaxed">Baca rangkuman medis dari dokter senior tentang sistem pernapasan berikut ini untuk memperkuat analisismu!</p>
+                                          </div>
+
+                                          <div className="w-full max-w-4xl mx-auto shadow-sm rounded-[2rem] border-4 border-teal-200 bg-white flex-shrink-0 overflow-hidden p-6 md:p-8 xl:p-10">
+                                              <h4 className="font-black text-teal-800 text-2xl md:text-3xl xl:text-4xl border-b-4 border-teal-100 pb-4 mb-6">📚 Rangkuman Sistem Pernapasan Manusia</h4>
+                                              
+                                              <div className="space-y-6">
+                                                <div className="bg-teal-50 p-5 rounded-2xl border-2 border-teal-100">
+                                                    <h5 className="font-bold text-teal-900 text-xl md:text-2xl mb-3 flex items-center gap-2">🫁 1. Organ Pernapasan & Fungsinya</h5>
+                                                    <ul className="list-disc ml-6 space-y-2 text-base md:text-lg text-gray-700 font-medium">
+                                                        <li><b>Hidung:</b> Tempat masuknya udara. Terdapat rambut hidung untuk menyaring debu dan selaput lendir untuk mengatur suhu udara.</li>
+                                                        <li><b>Trakea (Batang Tenggorokan):</b> Saluran udara berstruktur tabung, dilapisi silia untuk menyaring kembali kotoran.</li>
+                                                        <li><b>Bronkus:</b> Dua cabang dari trakea yang menuju ke paru-paru kanan dan paru-paru kiri.</li>
+                                                        <li><b>Alveolus:</b> Gelembung-gelembung halus di dalam paru-paru, berfungsi sebagai tempat pertukaran gas Oksigen (O2) dan Karbon Dioksida (CO2).</li>
+                                                        <li><b>Diafragma:</b> Otot utama pernapasan yang memisahkan rongga dada dan perut.</li>
+                                                    </ul>
+                                                </div>
+
+                                                <div className="bg-sky-50 p-5 rounded-2xl border-2 border-sky-100">
+                                                    <h5 className="font-bold text-sky-900 text-xl md:text-2xl mb-3 flex items-center gap-2">🦠 2. Penyakit Pernapasan</h5>
+                                                    <ul className="list-disc ml-6 space-y-2 text-base md:text-lg text-gray-700 font-medium">
+                                                        <li><b>Asma:</b> Penyempitan saluran napas akibat alergi debu, udara dingin, atau bulu.</li>
+                                                        <li><b>Flu (Influenza):</b> Penyakit menular akibat virus yang menyebabkan hidung tersumbat, bersin, dan demam.</li>
+                                                        <li><b>ISPA:</b> Infeksi Saluran Pernapasan Akut, sering dipicu oleh debu dan polusi udara kotor.</li>
+                                                    </ul>
+                                                </div>
+
+                                                <div className="bg-emerald-50 p-5 rounded-2xl border-2 border-emerald-100">
+                                                    <h5 className="font-bold text-emerald-900 text-xl md:text-2xl mb-3 flex items-center gap-2">🛡️ 3. Cara Menjaga Kesehatan Paru-Paru</h5>
+                                                    <ul className="list-disc ml-6 space-y-2 text-base md:text-lg text-gray-700 font-medium">
+                                                        <li>Rutin berolahraga di tempat yang udaranya bersih dan asri.</li>
+                                                        <li>Memakai masker saat berada di jalan raya berdebu atau saat sedang flu.</li>
+                                                        <li>Menjaga ventilasi rumah agar sirkulasi udara selalu segar.</li>
+                                                        <li>Menanam pepohonan hijau untuk menghasilkan oksigen.</li>
+                                                    </ul>
+                                                </div>
+                                              </div>
+                                          </div>
+
+                                          <div className="w-full max-w-4xl mx-auto bg-slate-50 p-6 xl:p-10 rounded-[2rem] border-4 border-slate-200 shadow-md flex-shrink-0 mt-8">
+                                              <h4 className="font-black text-slate-800 mb-4 text-xl md:text-3xl xl:text-4xl flex items-center gap-3 uppercase tracking-wide border-b-4 border-slate-200 pb-4"><span className="text-4xl">🧩</span> Praktik Istilah Medis</h4>
+                                              <p className="text-base md:text-xl xl:text-2xl text-teal-900 font-bold mb-8 leading-relaxed">Setelah membaca rangkuman medis, pasangkan deskripsi pasien di kiri dengan istilah anatomi yang tepat (kotak hijau) dengan cara ditarik (Drag & Drop)!</p>
+
+                                              <div className="bg-white p-6 rounded-2xl border-4 border-dashed border-teal-300 mb-8 flex flex-wrap gap-4 justify-center min-h-[100px]">
+                                                  {shuffledPodcastOptions.map(opt => {
+                                                      const isDropped = Object.values(podcastDropped).find(d => d.id === opt.id);
+                                                      if (isDropped) return null;
+                                                      return (
+                                                          <div 
+                                                              key={opt.id}
+                                                              draggable
+                                                              onDragStart={(e) => handlePodcastDragStart(e, opt)}
+                                                              onClick={() => handlePodcastOptClick(opt)}
+                                                              className={`px-5 py-3 rounded-xl border-4 font-black text-base md:text-xl cursor-grab active:cursor-grabbing shadow-sm transition-all select-none max-w-xs text-center ${podcastSelected?.id === opt.id ? 'bg-teal-500 border-teal-700 text-white scale-110' : 'bg-white text-gray-800 border-teal-300 hover:bg-teal-50 hover:scale-105'}`}
+                                                          >
+                                                              {opt.text}
+                                                          </div>
+                                                      )
+                                                  })}
+                                                  {Object.keys(podcastDropped).length === PODCAST_QUESTIONS.length && <span className="text-gray-400 font-black my-auto text-lg md:text-xl w-full text-center mt-2">Semua istilah telah dipasangkan.</span>}
+                                              </div>
+
+                                              <div className="space-y-5 xl:space-y-8">
+                                                  {PODCAST_QUESTIONS.map((q, idx) => (
+                                                      <div key={q.id} className="bg-white p-5 xl:p-8 rounded-2xl border-2 border-teal-200 shadow-sm flex flex-col md:flex-row gap-5 xl:gap-8 hover:shadow-md transition-shadow">
+                                                          <div className="flex-1">
+                                                              <span className="font-black text-teal-700 text-sm md:text-base uppercase tracking-widest block mb-2">Kasus Pasien {idx + 1}</span>
+                                                              <p className="font-bold text-gray-800 text-base md:text-xl xl:text-2xl leading-relaxed">{q.text}</p>
+                                                          </div>
+                                                          <div 
+                                                              className={`flex-1 min-h-[100px] border-4 border-dashed rounded-2xl p-4 flex items-center justify-center transition-all cursor-pointer relative ${podcastDragOver === q.id ? 'bg-teal-100 border-teal-500 scale-[1.02]' : 'bg-gray-50 border-gray-300 hover:border-teal-300'} ${podcastDropped[q.id] ? 'bg-teal-50 border-teal-500 border-solid' : ''}`}
+                                                              onDragOver={(e) => { e.preventDefault(); setPodcastDragOver(q.id); }}
+                                                              onDragLeave={() => setPodcastDragOver(null)}
+                                                              onDrop={(e) => handlePodcastDrop(e, q.id)}
+                                                              onClick={() => handlePodcastTargetClick(q.id)}
+                                                          >
+                                                              {podcastDropped[q.id] ? (
+                                                                  <div className="text-center relative w-full group p-2">
+                                                                      <span className="font-black text-teal-900 text-lg md:text-2xl">{podcastDropped[q.id].text}</span>
+                                                                      {!podcastSubmitted && (
+                                                                          <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 bg-white/90 transition-opacity rounded-xl">
+                                                                              <Icons.X className="w-8 h-8 md:w-10 md:h-10 text-red-500 drop-shadow-md" />
+                                                                          </div>
+                                                                      )}
+                                                                  </div>
+                                                              ) : (
+                                                                  <span className="text-gray-400 font-bold text-base md:text-xl text-center">Letakkan Istilah Medis Di Sini</span>
+                                                              )}
+                                                          </div>
+                                                      </div>
+                                                  ))}
+                                              </div>
+
+                                              {!podcastSubmitted ? (
+                                                  <div className="mt-10 flex flex-col items-center">
+                                                      {podcastFeedback && <p className="text-rose-700 font-black text-base md:text-xl xl:text-2xl mb-5 bg-rose-100 px-6 py-4 rounded-2xl border-4 border-rose-300 text-center w-full shadow-sm">{podcastFeedback}</p>}
+                                                      <button 
+                                                          onClick={checkPodcastAnswer}
+                                                          className="bg-teal-600 hover:bg-teal-700 text-white font-black py-4 px-8 xl:py-5 xl:px-14 rounded-2xl w-full transition-all text-lg md:text-2xl xl:text-3xl shadow-[0_6px_0_#0f766e] active:shadow-none active:translate-y-2 flex items-center justify-center gap-3 uppercase tracking-widest"
+                                                      >
+                                                          <Icons.CheckCircle className="w-6 h-6 xl:w-8 xl:h-8" /> Periksa Rekam Medis
+                                                      </button>
+                                                  </div>
+                                              ) : (
+                                                  <div className="mt-10 text-center bg-white p-6 rounded-2xl border-4 border-teal-200 shadow-inner">
+                                                      <p className="font-black text-teal-800 mb-4 text-lg md:text-2xl xl:text-3xl flex items-center justify-center gap-3">
+                                                          <Icons.CheckCircle className="w-8 h-8 xl:w-10 xl:h-10" /> Praktik selesai! Semua istilah tepat.
+                                                      </p>
+                                                      <button onClick={() => {setPodcastDropped({}); setPodcastSubmitted(false); setPodcastFeedback("");}} className="text-teal-600 font-black underline hover:text-teal-800 text-base md:text-xl xl:text-2xl mt-2 inline-flex items-center gap-2">
+                                                          <Icons.RefreshCcw className="w-6 h-6" /> Ulangi Praktik
+                                                      </button>
+                                                  </div>
+                                              )}
+                                          </div>
+                                      </div>
+                                  )}
+                              </div>
+                          </div>
+                      )}
+
+                      <div className="mt-6 pt-5 border-t-4 border-sky-100 text-center flex-shrink-0 relative z-10">
+                          <button onClick={onNext} className="bg-slate-800 text-white font-black hover:bg-slate-700 transition-all border-b-8 border-slate-900 active:border-b-0 py-4 px-10 xl:py-5 xl:px-14 text-xl md:text-2xl xl:text-3xl rounded-[2rem] shadow-xl active:shadow-none active:translate-y-2 inline-flex items-center gap-3 uppercase tracking-widest">
+                              Buka Peta Klinik <Icons.Map className="w-6 h-6 xl:w-8 xl:h-8" />
+                          </button>
+                      </div>
+                  </div>
+                </div>
+            );
+        }
+
+        function MapScreen({ unlockedLevel, onLevelSelect, onFinish, isCompleted }) {
+            return (
+                <div className="flex flex-col flex-1 min-h-[400px] w-full max-w-6xl xl:max-w-7xl bg-white rounded-[2rem] md:rounded-[3rem] overflow-hidden shadow-2xl animate-fade-in relative border-8 border-sky-200 mx-auto">
+                  <div className="absolute top-4 left-4 md:top-6 md:left-6 z-10 bg-white/95 backdrop-blur-md px-5 py-4 md:px-6 md:py-5 rounded-2xl shadow-xl border-l-8 border-sky-500">
+                    <h2 className="font-black text-sky-900 text-lg md:text-2xl xl:text-3xl tracking-wide uppercase">Peta Rumah Sakit</h2>
+                    <p className="text-sm md:text-base xl:text-lg text-gray-600 font-bold mt-1">Pilih ruang klinik yang terbuka!</p>
+                  </div>
+
+                  <div className="relative w-full h-full bg-sky-100 overflow-hidden group">
+                    <img src={MAP_IMAGE_URL} alt="Peta" className="absolute inset-0 w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-[3s]" />
+                    <div className="absolute inset-0 bg-blue-900/10 pointer-events-none"></div>
+                    
+                    {MAP_POSITIONS.map((pos) => {
+                      const isUnlocked = pos.level <= unlockedLevel;
+                      const isCurrent = pos.level === unlockedLevel;
+                      
+                      return (
+                        <button key={pos.level} onClick={() => isUnlocked ? onLevelSelect(pos.level) : null} disabled={!isUnlocked} style={{ top: pos.top, left: pos.left }}
+                          className={`absolute transform -translate-x-1/2 -translate-y-1/2 w-14 h-14 md:w-24 md:h-24 xl:w-28 xl:h-28 rounded-full flex items-center justify-center border-4 md:border-8 shadow-2xl transition-all duration-300 z-20 group/btn
+                            ${isCurrent ? 'scale-110 animate-bounce-slow ring-8 ring-yellow-400 border-white' : 'hover:scale-110 border-white'}
+                            ${isUnlocked ? 'bg-gradient-to-br from-sky-400 to-blue-600 text-white cursor-pointer' : 'bg-slate-300 border-slate-400 text-slate-500 cursor-not-allowed grayscale'}
+                          `}
+                        >
+                          {isUnlocked ? (
+                            <span className="font-black text-2xl md:text-4xl xl:text-5xl drop-shadow-md">{pos.level}</span>
+                          ) : (
+                            <Icons.Lock className="w-6 h-6 md:w-10 md:h-10 opacity-50" />
+                          )}
+                          <div className="absolute -bottom-10 md:-bottom-14 xl:-bottom-16 left-1/2 transform -translate-x-1/2 bg-white px-4 py-2 xl:px-6 xl:py-3 rounded-2xl text-xs md:text-base xl:text-xl font-black whitespace-nowrap shadow-xl border-4 border-sky-100 text-sky-900 opacity-0 group-hover/btn:opacity-100 transition-opacity pointer-events-none z-30 uppercase">
+                            {LEVEL_DATA[pos.level].title}
+                          </div>
+                        </button>
+                      );
+                    })}
+
+                    {isCompleted && (
+                      <button onClick={onFinish} className="absolute bottom-8 right-8 md:bottom-12 md:right-12 bg-gradient-to-r from-yellow-400 to-orange-500 text-white font-black py-4 px-8 md:py-5 md:px-10 xl:py-6 xl:px-12 rounded-[2rem] shadow-[0_8px_0_#b45309] flex items-center gap-4 animate-pulse z-30 transform hover:scale-105 transition text-base md:text-xl xl:text-3xl active:translate-y-2 active:shadow-none uppercase tracking-widest border-4 border-yellow-200">
+                        <Icons.Award className="w-8 h-8 md:w-10 md:h-10 xl:w-12 xl:h-12" /> <span>Klaim Gelar Dokter</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+            );
+        }
+
+        function Level1Sumatera({ onComplete, onCorrect }) {
+            const data = LEVEL_DATA[1];
+            const shuffledItems = useMemo(() => shuffleArray(data.items), [data.items]);
+            const shuffledTargets = useMemo(() => shuffleArray(data.targets), [data.targets]);
+            
+            const [droppedItems, setDroppedItems] = useState({}); 
+            const [completed, setCompleted] = useState(false);
+            const [dragOverTarget, setDragOverTarget] = useState(null);
+            const [selectedItem, setSelectedItem] = useState(null);
+            const [feedbackMsg, setFeedbackMsg] = useState("");
+
+            const handleDragStart = (e, item) => { e.dataTransfer.setData("item", JSON.stringify(item)); };
+            const handleDragOver = (e, targetId) => { e.preventDefault(); setDragOverTarget(targetId); };
+            const handleDragLeave = (e) => { e.preventDefault(); setDragOverTarget(null); }
+            const handleDrop = (e, target) => {
+                e.preventDefault(); 
+                setDragOverTarget(null);
+                const itemData = e.dataTransfer.getData("item");
+                if (itemData) {
+                    const item = JSON.parse(itemData);
+                    setDroppedItems(prev => ({ ...prev, [item.id]: target.id }));
+                    setFeedbackMsg("");
+                }
+            };
+
+            const handleRemoveItem = (itemId) => {
+                setDroppedItems(prev => { const newItems = { ...prev }; delete newItems[itemId]; return newItems; });
+                setFeedbackMsg("");
+            };
+
+            const handleItemClick = (item) => { setSelectedItem(selectedItem?.id === item.id ? null : item); };
+            const handleTargetClick = (target) => { 
+                if (selectedItem) {
+                    setDroppedItems(prev => ({ ...prev, [selectedItem.id]: target.id }));
+                    setSelectedItem(null);
+                    setFeedbackMsg("");
+                } 
+            };
+
+            const handleCheckAnswer = () => {
+                let isAllCorrect = true;
+                data.items.forEach(item => { if (droppedItems[item.id] !== item.matchId) isAllCorrect = false; });
+
+                if (isAllCorrect) {
+                    playSfx('correct');
+                    for(let i=0; i<5; i++) { if (onCorrect) onCorrect(); }
+                    setCompleted(true);
+                } else {
+                    playSfx('incorrect');
+                    setFeedbackMsg("Oops Dokter! Ada organ yang diletakkan di fungsi yang salah. Coba periksa lagi rekam medisnya!");
+                }
+            };
+
+            const allItemsDropped = Object.keys(droppedItems).length === data.items.length;
+
+            return (
+                <div className="flex flex-col h-full w-full max-w-7xl mx-auto flex-1 min-h-0">
+                  {!completed ? (
+                    <div className="flex flex-col flex-1 min-h-0 animate-fade-in">
+                        <div className="bg-white/95 backdrop-blur-sm p-4 md:p-5 rounded-2xl border-2 border-sky-100 shadow-sm mb-4 flex-shrink-0 flex flex-col md:flex-row gap-4 items-center">
+                            <div className="w-12 h-12 md:w-16 md:h-16 bg-blue-100 rounded-full flex items-center justify-center flex-shrink-0">
+                                <Icons.BookOpen className="w-6 h-6 md:w-8 md:h-8 text-blue-700" />
+                            </div>
+                            <div>
+                                <h3 className="font-black text-blue-900 mb-1 text-sm md:text-lg xl:text-xl uppercase tracking-widest">{data.stimulusTitle}</h3>
+                                <p className="text-gray-800 text-xs md:text-sm xl:text-base font-bold leading-relaxed whitespace-pre-wrap">{data.stimulusText}</p>
+                            </div>
+                        </div>
+
+                        <div className="bg-amber-100 p-3 xl:p-4 rounded-xl border-l-4 border-amber-500 text-center text-sm md:text-base xl:text-xl font-black text-amber-900 mb-4 shadow-sm flex-shrink-0">
+                            💡 {data.instruction}
+                        </div>
+                        
+                        <div className="flex flex-col md:flex-row gap-4 xl:gap-6 flex-1 min-h-0">
+                          <div className="flex-1 md:w-2/5 flex flex-col min-h-0 overflow-y-auto custom-scrollbar pr-2">
+                            <div className="flex flex-wrap justify-center gap-3 p-3 bg-white/80 backdrop-blur-md rounded-2xl border-2 border-dashed border-gray-300 min-h-[150px] content-start shadow-inner">
+                              {shuffledItems.map(item => (
+                                !droppedItems[item.id] && (
+                                  <div key={item.id} draggable onDragStart={(e) => handleDragStart(e, item)} onClick={() => handleItemClick(item)}
+                                    className={`p-2 xl:p-3 rounded-xl border-2 text-center flex items-center justify-center cursor-grab active:cursor-grabbing select-none bg-sky-50 shadow-sm hover:shadow-md transition-transform ${selectedItem?.id === item.id ? 'border-sky-500 bg-sky-200 scale-105' : 'border-sky-300 hover:-translate-y-1'}`}
+                                  >
+                                    <span className="font-black text-sm md:text-base xl:text-xl text-sky-900 pointer-events-none drop-shadow-sm">{item.text}</span>
+                                  </div>
+                                )
+                              ))}
+                              {allItemsDropped && <p className="w-full text-center text-gray-400 font-black text-sm xl:text-base mt-4">Semua organ telah didiagnosis.</p>}
+                            </div>
+                          </div>
+                          
+                          <div className="flex-1 md:w-3/5 flex flex-col min-h-0 overflow-y-auto custom-scrollbar pr-2">
+                            <div className="grid grid-cols-1 gap-2 xl:gap-3 pb-4">
+                              {shuffledTargets.map(target => (
+                                <div key={target.id} onDragOver={(e) => handleDragOver(e, target.id)} onDragLeave={handleDragLeave} onDrop={(e) => handleDrop(e, target)} onClick={() => handleTargetClick(target)}
+                                  className={`w-full p-2 xl:p-3 rounded-xl border-2 border-dashed flex flex-col justify-start items-start transition-all min-h-[70px] xl:min-h-[80px] cursor-pointer shadow-sm ${dragOverTarget === target.id ? 'bg-sky-100 border-sky-500 scale-[1.01]' : 'bg-white/95 border-gray-300 hover:border-sky-300'}`}
+                                >
+                                  <span className="font-black text-slate-800 text-xs md:text-sm xl:text-base mb-1 border-b-2 border-slate-100 pb-1 w-full leading-snug">{target.label}</span>
+                                  <div className="flex gap-2 flex-wrap justify-start w-full mt-1">
+                                    {data.items.filter(i => droppedItems[i.id] === target.id).map(i => (
+                                      <div key={i.id} title={`Klik untuk mengembalikan`} onClick={(e) => { e.stopPropagation(); handleRemoveItem(i.id); }} className="px-3 py-1 bg-sky-500 text-white font-black text-xs md:text-sm xl:text-base rounded-lg shadow-sm animate-pop-in cursor-pointer hover:bg-red-500 transition-colors flex items-center justify-center gap-1 active:translate-y-1">
+                                         {i.text} <Icons.X className="w-3 h-3 drop-shadow-sm"/>
+                                      </div>
+                                    ))}
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        </div>
+
+                        {allItemsDropped && (
+                            <div className="mt-4 flex flex-col items-center flex-shrink-0 animate-fade-in">
+                                {feedbackMsg && <p className="text-red-700 font-black text-sm md:text-base xl:text-xl mb-3 bg-red-100 px-5 py-3 rounded-xl border-2 border-red-300 text-center w-full shadow-inner">{feedbackMsg}</p>}
+                                <button onClick={handleCheckAnswer} className="bg-gradient-to-b from-blue-500 to-blue-700 hover:from-blue-400 hover:to-blue-600 text-white font-black py-3 px-10 xl:py-4 xl:px-12 rounded-[2rem] shadow-[0_6px_0_#1e3a8a] active:shadow-none active:translate-y-2 transition-all text-lg xl:text-2xl flex items-center justify-center gap-3 uppercase tracking-widest w-full md:w-auto border-2 border-blue-300">
+                                    <Icons.CheckCircle className="w-6 h-6 xl:w-8 xl:h-8" /> Cek Rekam Medis
+                                </button>
+                            </div>
+                        )}
+                    </div>
+                  ) : (
+                    <div className="bg-white/95 p-8 md:p-12 xl:p-16 rounded-[3rem] shadow-2xl text-center space-y-6 border-8 border-emerald-200 max-w-4xl mx-auto animate-fade-in mt-8 flex-shrink-0">
+                      <div className="w-24 h-24 md:w-28 md:h-28 xl:w-36 xl:h-36 bg-emerald-100 rounded-full flex items-center justify-center mx-auto text-5xl md:text-6xl xl:text-8xl shadow-inner border-4 border-emerald-300">🎉</div>
+                      <div>
+                          <h3 className="text-3xl md:text-5xl xl:text-6xl font-black text-emerald-900 uppercase tracking-widest mb-4">Diagnosis Tepat!</h3>
+                          <p className="text-lg md:text-2xl xl:text-3xl font-bold text-gray-700 leading-relaxed">Kamu berhasil mengenali anatomi alat pernapasan dan fungsinya dengan sempurna Dokter!</p>
+                      </div>
+                      <button onClick={onComplete} className="bg-gradient-to-b from-emerald-500 to-green-600 hover:from-emerald-400 hover:to-green-500 text-white font-black w-full py-5 xl:py-6 text-xl md:text-2xl xl:text-4xl rounded-[2rem] shadow-[0_8px_0_#064e3b] active:shadow-none active:translate-y-2 transition-all uppercase tracking-widest mt-4 border-2 border-emerald-300">Panggil Pasien Selanjutnya 🚀</button>
+                    </div>
+                  )}
+                </div>
+            );
+        }
+
+        function Level2Jawa({ onComplete, onCorrect }) {
+            const data = LEVEL_DATA[2];
+            const [answers, setAnswers] = useState({});
+            const [step, setStep] = useState('quiz'); 
+            const [currentQIndex, setCurrentQIndex] = useState(0);
+            const [scoreDetails, setScoreDetails] = useState(0);
+
+            const flatQuestions = React.useMemo(() => {
+                const arr = [];
+                data.parts.forEach(part => {
+                    part.questions.forEach(q => {
+                        const originalOptions = [...q.options];
+                        const shuffledOptions = shuffleArray(originalOptions);
+                        
+                        let newCorrect;
+                        if (q.type === 'single') {
+                            newCorrect = shuffledOptions.indexOf(originalOptions[q.correct]);
+                        } else {
+                            newCorrect = q.correct.map(idx => shuffledOptions.indexOf(originalOptions[idx]));
+                        }
+
+                        arr.push({
+                            ...q,
+                            options: shuffledOptions,
+                            correct: newCorrect,
+                            stimulusTitle: q.stimulusTitle || part.stimulusTitle || '',
+                            stimulusText: q.stimulusText || part.stimulusText || ''
+                        });
+                    });
+                });
+                return arr;
+            }, [data]);
+
+            const currentQ = flatQuestions[currentQIndex];
+
+            const handleSingle = (qId, optIdx) => { setAnswers(prev => ({ ...prev, [qId]: optIdx })); };
+            const handleMultiple = (qId, optIdx) => {
+                setAnswers(prev => {
+                    const current = prev[qId] || [];
+                    if (current.includes(optIdx)) return { ...prev, [qId]: current.filter(x => x !== optIdx) };
+                    if (current.length < 2 || qId === 'q4' || qId === 'q5') {
+                        if (current.length < 3) return { ...prev, [qId]: [...current, optIdx] };
+                    }
+                    return prev; 
+                });
+            };
+
+            const isCurrentAnswered = currentQ.type === 'single' ? answers[currentQ.id] !== undefined : (answers[currentQ.id] && answers[currentQ.id].length > 0);
+
+            const handleNext = () => { if (currentQIndex < flatQuestions.length - 1) setCurrentQIndex(prev => prev + 1); };
+            const handlePrev = () => { if (currentQIndex > 0) setCurrentQIndex(prev => prev - 1); };
+
+            const handleSubmit = () => {
+                let correctAns = 0;
+                flatQuestions.forEach(q => {
+                    const userAns = answers[q.id];
+                    if (q.type === 'single') {
+                        if (userAns === q.correct) correctAns++;
+                    } else if (q.type === 'multiple') {
+                        if (Array.isArray(userAns) && userAns.length === q.correct.length && userAns.every(val => q.correct.includes(val))) correctAns++;
+                    }
+                });
+
+                if (correctAns === flatQuestions.length) playSfx('correct');
+                else playSfx('incorrect');
+
+                setScoreDetails(correctAns);
+                setStep('feedback');
+            };
+
+            const handleRetry = () => { setAnswers({}); setCurrentQIndex(0); setScoreDetails(0); setStep('quiz'); };
+            const handleProceed = () => { for(let i = 0; i < scoreDetails; i++) { if (onCorrect) onCorrect(); } onComplete(); };
+
+            if (step === 'feedback') {
+                return (
+                    <div className="flex flex-col h-full w-full max-w-6xl mx-auto pb-4 animate-fade-in justify-center">
+                        <div className="bg-white/95 p-8 md:p-12 xl:p-16 rounded-[3rem] shadow-2xl border-8 border-sky-300 text-center mt-6 flex-shrink-0">
+                            <Icons.Award className="w-20 h-20 xl:w-32 xl:h-32 text-yellow-500 mx-auto animate-bounce-slow mb-4 drop-shadow-lg" />
+                            <h3 className="text-3xl md:text-4xl xl:text-6xl font-black text-gray-800 mb-4 xl:mb-6 uppercase tracking-widest">Hasil Analisis Medis</h3>
+                            <p className="text-xl md:text-2xl xl:text-4xl font-bold text-gray-600 mb-8 xl:mb-12">Kamu menjawab <span className="text-sky-600 text-4xl md:text-5xl xl:text-7xl mx-2 font-black">{scoreDetails}</span> dari {flatQuestions.length} gejala dengan benar!</p>
+                            
+                            <div className="space-y-5 xl:space-y-8 text-left max-h-[45vh] overflow-y-auto custom-scrollbar pr-4 mb-10 bg-slate-50 p-6 rounded-3xl shadow-inner border-2 border-slate-200">
+                                {flatQuestions.map((q) => {
+                                    const userAns = answers[q.id];
+                                    let isCorrect = false;
+                                    if (q.type === 'single') isCorrect = userAns === q.correct;
+                                    else isCorrect = Array.isArray(userAns) && userAns.length === q.correct.length && userAns.every(val => q.correct.includes(val));
+
+                                    return (
+                                        <div key={q.id} className={`p-5 xl:p-8 rounded-2xl border-4 ${isCorrect ? 'border-sky-300 bg-sky-50' : 'border-red-300 bg-red-50'}`}>
+                                            <div className="flex gap-4 xl:gap-6 items-start mb-3 xl:mb-5">
+                                                {isCorrect ? <Icons.CheckCircle className="w-8 h-8 xl:w-12 xl:h-12 text-sky-600 flex-shrink-0 mt-1" /> : <Icons.X className="w-8 h-8 xl:w-12 xl:h-12 text-red-600 flex-shrink-0 mt-1" />}
+                                                <p className="font-bold text-gray-800 text-base md:text-xl xl:text-2xl leading-relaxed">{q.text}</p>
+                                            </div>
+                                            <div className="ml-12 xl:ml-18 space-y-2 xl:space-y-3 text-base md:text-lg xl:text-2xl">
+                                                {q.options.map((opt, oIdx) => {
+                                                    const isSelected = q.type === 'single' ? userAns === oIdx : (userAns || []).includes(oIdx);
+                                                    const isCorrectOpt = q.type === 'single' ? q.correct === oIdx : q.correct.includes(oIdx);
+                                                    if (!isSelected && !isCorrectOpt) return null; 
+                                                    
+                                                    let optClass = "text-gray-600 font-medium"; let icon = "•";
+                                                    if (isCorrectOpt) { optClass = "text-sky-700 font-black"; icon = "✓"; } 
+                                                    else if (isSelected && !isCorrectOpt) { optClass = "text-red-600 line-through font-bold"; icon = "✗"; }
+                                                    
+                                                    return (
+                                                        <div key={oIdx} className={`flex gap-3 ${optClass}`}>
+                                                            <span className="w-6 text-center">{icon}</span>
+                                                            <span className="flex-1">{opt} {isSelected && !isCorrectOpt ? '(Diagnosis Kamu)' : ''} {isCorrectOpt ? '(Fakta Medis)' : ''}</span>
+                                                        </div>
+                                                    );
+                                                })}
+                                            </div>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+
+                            <div className="flex flex-col sm:flex-row gap-5 xl:gap-8 justify-center">
+                                {scoreDetails < flatQuestions.length && (
+                                    <button onClick={handleRetry} className="bg-yellow-400 hover:bg-yellow-500 text-yellow-900 font-black py-4 px-10 xl:py-6 xl:px-14 rounded-[2rem] shadow-[0_8px_0_#b45309] active:shadow-none active:translate-y-2 transition-all text-lg md:text-xl xl:text-3xl flex items-center justify-center gap-3 border-2 border-yellow-200 uppercase tracking-widest">
+                                        <Icons.RefreshCcw className="w-8 h-8 xl:w-10 xl:h-10" /> Coba Lagi
+                                    </button>
+                                )}
+                                <button onClick={handleProceed} className="bg-gradient-to-b from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white font-black py-4 px-10 xl:py-6 xl:px-14 rounded-[2rem] shadow-[0_8px_0_#1e3a8a] active:shadow-none active:translate-y-2 transition-all text-lg md:text-xl xl:text-3xl flex items-center justify-center gap-3 uppercase tracking-widest border-2 border-sky-300">
+                                    Lanjut Misi 🚀
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                );
+            }
+
+            return (
+                <div className="flex flex-col h-full w-full max-w-7xl mx-auto flex-1 min-h-0">
+                   <div className="bg-sky-100 text-sky-900 p-4 xl:p-5 rounded-2xl text-center font-black text-sm md:text-lg xl:text-2xl border-l-8 border-sky-500 shadow-md flex items-center justify-center gap-4 mb-5 flex-shrink-0 uppercase tracking-widest">
+                     <Icons.BookOpen className="w-6 h-6 xl:w-8 xl:h-8" /> Baca rekam medis pasien di kiri, lalu periksa pasien dengan menjawab di kanan.
+                   </div>
+
+                   <div className="bg-white/80 backdrop-blur-xl rounded-[2rem] shadow-2xl border-4 border-white/50 overflow-hidden flex flex-col md:flex-row flex-1 min-h-0">
+                       {/* Panel Stimulus di Kiri */}
+                       <div className="md:w-1/2 bg-blue-50/70 p-5 md:p-8 xl:p-10 border-b md:border-b-0 md:border-r-4 border-blue-200 flex flex-col min-h-0 overflow-y-auto custom-scrollbar">
+                           <h3 className="font-black text-blue-900 mb-4 xl:mb-6 flex items-center gap-3 text-lg md:text-2xl xl:text-3xl flex-shrink-0 drop-shadow-sm uppercase tracking-widest">
+                               <Icons.BookOpen className="w-6 h-6 xl:w-8 xl:h-8" /> Rekam Medis Pasien
+                           </h3>
+                           <div className="text-gray-800 text-base md:text-xl xl:text-2xl whitespace-pre-wrap leading-relaxed font-bold bg-white/95 backdrop-blur-md p-5 md:p-8 xl:p-10 rounded-3xl border-2 border-blue-100 shadow-md flex-none">
+                               {currentQ.stimulusTitle && <span className="text-blue-800 block mb-3 uppercase tracking-wider text-sm md:text-base border-b-2 border-blue-100 pb-2">{currentQ.stimulusTitle}</span>}
+                               {currentQ.stimulusText}
+                           </div>
+                       </div>
+                       
+                       {/* Panel Soal di Kanan */}
+                       <div className="md:w-1/2 p-5 md:p-8 xl:p-10 flex flex-col min-h-0 bg-white/40 backdrop-blur-sm overflow-y-auto custom-scrollbar">
+                           <div className="text-xs md:text-base xl:text-xl font-black text-sky-700 uppercase tracking-widest mb-2 xl:mb-4 flex-shrink-0 bg-sky-100 inline-block px-4 py-1.5 rounded-xl w-max shadow-sm border border-sky-200">Periksa {currentQIndex + 1} / {flatQuestions.length}</div>
+                           <p className="font-black text-gray-900 text-lg md:text-2xl xl:text-3xl leading-relaxed mb-5 xl:mb-8 flex-shrink-0 drop-shadow-sm mt-2">{currentQ.text}</p>
+                           
+                           <div className="space-y-4 xl:space-y-6 flex-grow overflow-y-auto custom-scrollbar pr-3">
+                               {currentQ.options.map((opt, oIdx) => {
+                                   const isSelected = currentQ.type === 'single' ? answers[currentQ.id] === oIdx : (answers[currentQ.id] || []).includes(oIdx);
+                                   let btnClass = `w-full text-left px-5 py-4 md:px-6 md:py-5 xl:py-6 rounded-2xl border-4 text-base md:text-xl xl:text-2xl font-bold transition-all flex items-start gap-4 ${isSelected ? 'border-sky-500 bg-sky-100 shadow-md text-sky-900 scale-[1.02]' : 'border-gray-300 bg-white hover:border-sky-400 hover:bg-sky-50 text-gray-800 shadow-sm'}`;
+                                   const shapeClass = currentQ.type === 'single' ? 'rounded-full' : 'rounded-lg';
+
+                                   return (
+                                       <button key={oIdx} onClick={() => currentQ.type === 'single' ? handleSingle(currentQ.id, oIdx) : handleMultiple(currentQ.id, oIdx)} className={btnClass}>
+                                           <div className={`mt-0.5 md:mt-1 flex-shrink-0 w-8 h-8 md:w-10 md:h-10 xl:w-12 xl:h-12 border-4 ${shapeClass} flex items-center justify-center transition-colors ${isSelected ? 'border-sky-600 bg-sky-500' : 'border-gray-400 bg-gray-50'}`}>
+                                               {isSelected && (currentQ.type === 'single' ? <div className="w-3 h-3 md:w-4 md:h-4 xl:w-5 xl:h-5 bg-white rounded-full" /> : <Icons.CheckCircle className="w-6 h-6 md:w-8 md:h-8 xl:w-10 xl:h-10 text-white" />)}
+                                           </div>
+                                           <span className="flex-1 leading-snug">{opt}</span>
+                                       </button>
+                                   );
+                               })}
+                           </div>
+
+                           <div className="flex justify-between items-center gap-4 mt-5 xl:mt-8 pt-5 border-t-4 border-white flex-shrink-0 bg-white/50 p-4 rounded-3xl">
+                               <button onClick={handlePrev} disabled={currentQIndex === 0} className={`py-4 px-5 xl:py-5 xl:px-8 rounded-2xl font-black flex items-center gap-3 transition-all text-base md:text-lg xl:text-2xl uppercase tracking-widest ${currentQIndex === 0 ? 'bg-gray-200 text-gray-400 cursor-not-allowed border-4 border-transparent' : 'bg-white text-gray-800 border-4 border-gray-300 hover:bg-gray-100 shadow-md active:scale-95'}`}>
+                                   <Icons.ArrowRight className="w-6 h-6 xl:w-8 xl:h-8 rotate-180" /> <span className="hidden sm:inline">Sebelumnya</span>
+                               </button>
+                               
+                               {currentQIndex < flatQuestions.length - 1 ? (
+                                   <button onClick={handleNext} disabled={!isCurrentAnswered} className={`py-4 px-8 xl:py-5 xl:px-12 rounded-2xl font-black flex items-center gap-3 transition-all text-base md:text-lg xl:text-2xl uppercase tracking-widest ${!isCurrentAnswered ? 'bg-gray-200 text-gray-400 cursor-not-allowed border-4 border-transparent' : 'bg-gradient-to-b from-sky-400 to-sky-600 hover:from-sky-500 hover:to-sky-700 text-white shadow-[0_8px_0_#0284c7] active:shadow-none active:translate-y-2 border-2 border-sky-300'}`}>
+                                       <span className="hidden sm:inline">Selanjutnya</span> <Icons.ArrowRight className="w-6 h-6 xl:w-8 xl:h-8" />
+                                   </button>
+                               ) : (
+                                   <button onClick={handleSubmit} disabled={!isCurrentAnswered} className={`py-4 px-8 xl:py-5 xl:px-12 rounded-2xl font-black flex items-center gap-3 transition-all text-base md:text-lg xl:text-2xl uppercase tracking-widest ${!isCurrentAnswered ? 'bg-gray-200 text-gray-400 cursor-not-allowed border-4 border-transparent' : 'bg-gradient-to-b from-orange-400 to-orange-600 hover:from-orange-500 hover:to-orange-700 text-white shadow-[0_8px_0_#c2410c] active:shadow-none active:translate-y-2 border-2 border-orange-300'}`}>
+                                       <Icons.CheckCircle className="w-6 h-6 xl:w-8 xl:h-8" /> Simpan Medis
+                                   </button>
+                               )}
+                           </div>
+                       </div>
+                   </div>
+                </div>
+            );
+        }
+
+        function Level3Kalimantan({ onComplete, onCorrect }) {
+            const data = LEVEL_DATA[3];
+            const [answers, setAnswers] = useState({});
+            const [step, setStep] = useState('quiz'); 
+            const [currentQIndex, setCurrentQIndex] = useState(0);
+            const [scoreDetails, setScoreDetails] = useState(0);
+
+            const shuffledQuestions = React.useMemo(() => {
+                return data.questions.map(q => {
+                    const originalReasons = [...q.reasonOptions];
+                    const shuffledReasons = shuffleArray(originalReasons);
+                    const correctReasonText = originalReasons[q.correctReasonIndex];
+                    const newCorrectReasonIndex = shuffledReasons.indexOf(correctReasonText);
+
+                    return {
+                        ...q,
+                        reasonOptions: shuffledReasons,
+                        correctReasonIndex: newCorrectReasonIndex
+                    };
+                });
+            }, [data.questions]);
+
+            const currentQ = shuffledQuestions[currentQIndex];
+
+            const handleStatement = (qId, statement) => { setAnswers(prev => ({ ...prev, [qId]: { ...prev[qId], statement } })); };
+            const handleReason = (qId, reasonIdxStr) => {
+                const reasonIdx = parseInt(reasonIdxStr);
+                setAnswers(prev => ({ ...prev, [qId]: { ...prev[qId], reasonIdx } }));
+            };
+
+            const isCurrentAnswered = answers[currentQ.id]?.statement !== undefined && answers[currentQ.id]?.reasonIdx !== undefined && !isNaN(answers[currentQ.id]?.reasonIdx);
+
+            const handleNext = () => { if (currentQIndex < shuffledQuestions.length - 1) setCurrentQIndex(prev => prev + 1); };
+            const handlePrev = () => { if (currentQIndex > 0) setCurrentQIndex(prev => prev - 1); };
+
+            const handleSubmit = () => {
+                let correctAns = 0;
+                shuffledQuestions.forEach(q => {
+                    const userAns = answers[q.id];
+                    if (userAns && userAns.statement === q.correctStatement && userAns.reasonIdx === q.correctReasonIndex) correctAns++;
+                });
+
+                if (correctAns === shuffledQuestions.length) playSfx('correct');
+                else playSfx('incorrect');
+
+                setScoreDetails(correctAns);
+                setStep('feedback');
+            };
+
+            const handleRetry = () => { setAnswers({}); setCurrentQIndex(0); setScoreDetails(0); setStep('quiz'); };
+            const handleProceed = () => { for(let i = 0; i < scoreDetails; i++) { if (onCorrect) onCorrect(); } onComplete(); };
+
+            if (step === 'feedback') {
+                return (
+                    <div className="flex flex-col h-full w-full max-w-6xl mx-auto pb-4 animate-fade-in justify-center">
+                        <div className="bg-white/95 p-8 md:p-12 xl:p-16 rounded-[3rem] shadow-2xl border-8 border-sky-300 text-center mt-6 flex-shrink-0">
+                            <Icons.Award className="w-20 h-20 xl:w-32 xl:h-32 text-yellow-500 mx-auto animate-bounce-slow mb-4 drop-shadow-lg" />
+                            <h3 className="text-3xl md:text-4xl xl:text-6xl font-black text-gray-800 mb-4 xl:mb-6 uppercase tracking-widest">Hasil Lab Cek Fakta</h3>
+                            <p className="text-xl md:text-2xl xl:text-4xl font-bold text-gray-600 mb-8 xl:mb-12">Kamu menjawab <span className="text-sky-600 text-4xl md:text-5xl xl:text-7xl mx-2 font-black">{scoreDetails}</span> dari {shuffledQuestions.length} kasus dengan sempurna!</p>
+                            
+                            <div className="space-y-5 xl:space-y-8 text-left max-h-[45vh] overflow-y-auto custom-scrollbar pr-4 mb-10 bg-slate-50 p-6 rounded-3xl shadow-inner border-2 border-slate-200">
+                                {shuffledQuestions.map((q) => {
+                                    const userAns = answers[q.id];
+                                    const isCorrect = userAns?.statement === q.correctStatement && userAns?.reasonIdx === q.correctReasonIndex;
+
+                                    return (
+                                        <div key={q.id} className={`p-5 xl:p-8 rounded-2xl border-4 ${isCorrect ? 'border-sky-300 bg-sky-50' : 'border-red-300 bg-red-50'}`}>
+                                            <div className="flex gap-4 xl:gap-6 items-start mb-3 xl:mb-5">
+                                                {isCorrect ? <Icons.CheckCircle className="w-8 h-8 xl:w-12 xl:h-12 text-sky-600 flex-shrink-0 mt-1" /> : <Icons.X className="w-8 h-8 xl:w-12 xl:h-12 text-red-600 flex-shrink-0 mt-1" />}
+                                                <p className="font-bold text-gray-800 text-base md:text-xl xl:text-2xl leading-relaxed">{q.text}</p>
+                                            </div>
+                                            <div className="ml-12 xl:ml-18 space-y-2 xl:space-y-3 text-base md:text-lg xl:text-2xl">
+                                                <p className="text-gray-600">
+                                                    Pernyataan: <span className={userAns?.statement === q.correctStatement ? 'text-sky-700 font-bold' : 'text-red-600 font-bold line-through'}>{userAns?.statement || '-'}</span>
+                                                    {!isCorrect && userAns?.statement !== q.correctStatement && <span className="text-sky-700 font-bold ml-3">({q.correctStatement})</span>}
+                                                </p>
+                                                <p className="text-gray-600 mt-2">
+                                                    Alasan: <span className={userAns?.reasonIdx === q.correctReasonIndex ? 'text-sky-700 font-bold' : 'text-red-600 font-bold line-through'}>{userAns?.reasonIdx !== undefined && !isNaN(userAns?.reasonIdx) ? q.reasonOptions[userAns.reasonIdx] : '-'}</span>
+                                                    {!isCorrect && userAns?.reasonIdx !== q.correctReasonIndex && <span className="text-sky-700 font-bold ml-3 block mt-2">✓ {q.reasonOptions[q.correctReasonIndex]}</span>}
+                                                </p>
+                                            </div>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+
+                            <div className="flex flex-col sm:flex-row gap-5 xl:gap-8 justify-center">
+                                {scoreDetails < shuffledQuestions.length && (
+                                    <button onClick={handleRetry} className="bg-yellow-400 hover:bg-yellow-500 text-yellow-900 font-black py-4 px-10 xl:py-6 xl:px-14 rounded-[2rem] shadow-[0_8px_0_#b45309] active:shadow-none active:translate-y-2 transition-all text-lg md:text-xl xl:text-3xl flex items-center justify-center gap-3 border-2 border-yellow-200 uppercase tracking-widest">
+                                        <Icons.RefreshCcw className="w-8 h-8 xl:w-10 xl:h-10" /> Coba Lagi
+                                    </button>
+                                )}
+                                <button onClick={handleProceed} className="bg-gradient-to-b from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white font-black py-4 px-10 xl:py-6 xl:px-14 rounded-[2rem] shadow-[0_8px_0_#1e3a8a] active:shadow-none active:translate-y-2 transition-all text-lg md:text-xl xl:text-3xl flex items-center justify-center gap-3 uppercase tracking-widest border-2 border-sky-300">
+                                    Lanjut Misi 🚀
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                );
+            }
+
+            return (
+                <div className="flex flex-col h-full w-full max-w-7xl mx-auto flex-1 min-h-0">
+                   <div className="bg-sky-100 text-sky-900 p-4 xl:p-5 rounded-2xl text-center font-black text-sm md:text-lg xl:text-2xl border-l-8 border-sky-500 shadow-md flex items-center justify-center gap-4 mb-5 flex-shrink-0 uppercase tracking-widest">
+                     <Icons.BookOpen className="w-6 h-6 xl:w-8 xl:h-8" /> Baca rekam medis di kiri, tentukan Benar/Salah dan alasannya secara ilmiah.
+                   </div>
+
+                   <div className="bg-white/80 backdrop-blur-xl rounded-[2rem] shadow-2xl border-4 border-white/50 overflow-hidden flex flex-col md:flex-row flex-1 min-h-0">
+                       {/* Panel Stimulus di Kiri */}
+                       <div className="md:w-1/2 bg-sky-50/70 p-5 md:p-8 xl:p-10 border-b md:border-b-0 md:border-r-4 border-sky-200 flex flex-col min-h-0 overflow-y-auto custom-scrollbar">
+                           <h3 className="font-black text-sky-900 mb-4 xl:mb-6 flex items-center gap-3 text-lg md:text-2xl xl:text-3xl flex-shrink-0 drop-shadow-sm uppercase tracking-widest">
+                               {currentQ.stimulusTitle}
+                           </h3>
+                           <div className="text-gray-800 text-base md:text-xl xl:text-2xl whitespace-pre-wrap leading-relaxed font-bold bg-white/95 backdrop-blur-md p-5 md:p-8 xl:p-10 rounded-3xl border-2 border-sky-100 shadow-md flex-none">
+                               {currentQ.stimulusText}
+                           </div>
+                       </div>
+                       
+                       {/* Panel Soal di Kanan */}
+                       <div className="md:w-1/2 p-5 md:p-8 xl:p-10 flex flex-col min-h-0 bg-white/40 backdrop-blur-sm">
+                           <div className="text-xs md:text-base xl:text-xl font-black text-sky-700 uppercase tracking-widest mb-2 xl:mb-4 flex-shrink-0 bg-sky-100 inline-block px-4 py-1.5 rounded-xl w-max shadow-sm border border-sky-200">Berkas {currentQIndex + 1} / {shuffledQuestions.length}</div>
+                           <p className="font-black text-gray-900 text-lg md:text-2xl xl:text-3xl leading-relaxed mb-5 xl:mb-8 flex-shrink-0 drop-shadow-sm mt-2">{currentQ.text}</p>
+                           
+                           <div className="space-y-5 xl:space-y-8 flex-grow overflow-y-auto custom-scrollbar pr-3">
+                               <div className="space-y-3 xl:space-y-5">
+                                   <label className="block text-base md:text-xl xl:text-2xl font-black text-gray-900 drop-shadow-sm uppercase tracking-widest">Pernyataan tersebut:</label>
+                                   <div className="flex gap-4 xl:gap-6">
+                                       <button onClick={() => handleStatement(currentQ.id, 'Benar')} className={`flex-1 py-4 xl:py-6 rounded-2xl border-4 font-black text-lg md:text-2xl xl:text-3xl transition-all shadow-sm ${answers[currentQ.id]?.statement === 'Benar' ? 'bg-sky-500/90 border-sky-500 text-white ring-4 ring-sky-300' : 'bg-white/60 border-white/60 text-gray-900 hover:border-sky-400 hover:bg-white/90'}`}>
+                                           Benar
+                                       </button>
+                                       <button onClick={() => handleStatement(currentQ.id, 'Salah')} className={`flex-1 py-4 xl:py-6 rounded-2xl border-4 font-black text-lg md:text-2xl xl:text-3xl transition-all shadow-sm ${answers[currentQ.id]?.statement === 'Salah' ? 'bg-rose-500/90 border-rose-500 text-white ring-4 ring-rose-300' : 'bg-white/60 border-white/60 text-gray-900 hover:border-rose-400 hover:bg-white/90'}`}>
+                                           Salah
+                                       </button>
+                                   </div>
+                               </div>
+
+                               <div className="space-y-3 xl:space-y-5 pt-4 xl:pt-6 border-t-4 border-white/50">
+                                   <label className="block text-base md:text-xl xl:text-2xl font-black text-gray-900 drop-shadow-sm uppercase tracking-widest">Pilih Alasannya:</label>
+                                   <div className="relative">
+                                       <select 
+                                            value={answers[currentQ.id]?.reasonIdx !== undefined ? answers[currentQ.id].reasonIdx : ""} 
+                                            onChange={(e) => handleReason(currentQ.id, e.target.value)} 
+                                            className="w-full p-4 md:p-5 xl:p-8 rounded-2xl border-4 border-sky-200 bg-white/60 backdrop-blur-md text-base md:text-xl xl:text-2xl font-bold text-gray-900 outline-none focus:border-sky-400 focus:bg-white/90 transition-all appearance-none cursor-pointer shadow-sm"
+                                       >
+                                           <option value="" disabled>-- Klik di sini untuk memilih alasan ilmiah --</option>
+                                           {currentQ.reasonOptions.map((opt, idx) => (
+                                               <option key={idx} value={idx}>{opt}</option>
+                                           ))}
+                                       </select>
+                                       <div className="absolute right-5 xl:right-8 top-1/2 transform -translate-y-1/2 pointer-events-none bg-white p-2 rounded-lg shadow-sm border border-sky-100">
+                                           <Icons.ArrowRight className="w-5 h-5 xl:w-8 xl:h-8 text-sky-700 rotate-90" />
+                                       </div>
+                                   </div>
+                               </div>
+                           </div>
+
+                           <div className="flex justify-between items-center gap-4 mt-5 xl:mt-8 pt-5 border-t-4 border-white flex-shrink-0 bg-white/50 p-4 rounded-3xl">
+                               <button onClick={handlePrev} disabled={currentQIndex === 0} className={`py-4 px-5 xl:py-5 xl:px-8 rounded-2xl font-black flex items-center gap-3 transition-all text-base md:text-lg xl:text-2xl uppercase tracking-widest ${currentQIndex === 0 ? 'bg-gray-200 text-gray-400 cursor-not-allowed border-4 border-transparent' : 'bg-white text-gray-800 border-4 border-gray-300 hover:bg-gray-100 shadow-md active:scale-95'}`}>
+                                   <Icons.ArrowRight className="w-6 h-6 xl:w-8 xl:h-8 rotate-180" /> <span className="hidden sm:inline">Sebelumnya</span>
+                               </button>
+                               
+                               {currentQIndex < shuffledQuestions.length - 1 ? (
+                                   <button onClick={handleNext} disabled={!isCurrentAnswered} className={`py-4 px-8 xl:py-5 xl:px-12 rounded-2xl font-black flex items-center gap-3 transition-all text-base md:text-lg xl:text-2xl uppercase tracking-widest ${!isCurrentAnswered ? 'bg-gray-200 text-gray-400 cursor-not-allowed border-4 border-transparent' : 'bg-gradient-to-b from-sky-400 to-sky-600 hover:from-sky-500 hover:to-sky-700 text-white shadow-[0_8px_0_#0284c7] active:shadow-none active:translate-y-2 border-2 border-sky-300'}`}>
+                                       <span className="hidden sm:inline">Selanjutnya</span> <Icons.ArrowRight className="w-6 h-6 xl:w-8 xl:h-8" />
+                                   </button>
+                               ) : (
+                                   <button onClick={handleSubmit} disabled={!isCurrentAnswered} className={`py-4 px-8 xl:py-5 xl:px-12 rounded-2xl font-black flex items-center gap-3 transition-all text-base md:text-lg xl:text-2xl uppercase tracking-widest ${!isCurrentAnswered ? 'bg-gray-200 text-gray-400 cursor-not-allowed border-4 border-transparent' : 'bg-gradient-to-b from-orange-400 to-orange-600 hover:from-orange-500 hover:to-orange-700 text-white shadow-[0_8px_0_#c2410c] active:shadow-none active:translate-y-2 border-2 border-orange-300'}`}>
+                                       <Icons.CheckCircle className="w-6 h-6 xl:w-8 xl:h-8" /> Simpan Medis
+                                   </button>
+                               )}
+                           </div>
+                       </div>
+                   </div>
+                </div>
+            );
+        }
+
+        function Level4Sulawesi({ onComplete, onCorrect }) {
+            const data = LEVEL_DATA[4];
+            const [answers, setAnswers] = useState({});
+            const [completed, setCompleted] = useState(false);
+            const [feedbackMsg, setFeedbackMsg] = useState("");
+            const [scoreLocal, setScoreLocal] = useState(0);
+
+            const handleEval = (cId, val) => setAnswers(p => ({...p, [cId]: {...p[cId], eval: parseInt(val)}}));
+            const handleCreate = (cId, val) => setAnswers(p => ({...p, [cId]: {...p[cId], create: parseInt(val)}}));
+
+            const handleCheckAnswer = () => {
+                let allFilled = true;
+                let correctCountLocal = 0;
+                
+                data.cases.forEach(c => {
+                    const a = answers[c.id];
+                    if (!a || a.eval === undefined || a.create === undefined || isNaN(a.eval) || isNaN(a.create)) {
+                        allFilled = false;
+                    } else if (a.eval === c.evalCorrect && a.create === c.createCorrect) {
+                        correctCountLocal++;
+                    }
+                });
+
+                if (!allFilled) {
+                    setFeedbackMsg("Lengkapi Diagnosis Medis dan Resep Solusi pada ke-5 pasien di atas ya, Dokter!");
+                    return;
+                }
+
+                if (correctCountLocal === data.cases.length) {
+                    playSfx('correct');
+                } else {
+                    playSfx('incorrect');
+                }
+
+                if (onCorrect) { 
+                    for(let i=0; i<correctCountLocal; i++) onCorrect(); 
+                }
+                
+                setScoreLocal(correctCountLocal);
+                setCompleted(true);
+            };
+
+            return (
+                <div className="flex flex-col h-full w-full max-w-7xl mx-auto flex-1 min-h-0 pb-4">
+                    {!completed ? (
+                        <div className="bg-white/95 rounded-[3rem] shadow-2xl border-8 border-purple-200 flex flex-col flex-1 min-h-0 mt-5 overflow-hidden p-5 md:p-8 xl:p-10 animate-fade-in backdrop-blur-md">
+                            <div className="bg-purple-100 text-purple-900 p-5 md:p-6 xl:p-8 rounded-3xl text-center font-bold text-base md:text-xl xl:text-2xl border-4 border-purple-300 shadow-md mb-6 md:mb-8 flex-shrink-0 flex items-center gap-5">
+                                <div className="bg-purple-600 text-white p-4 rounded-2xl shadow-lg border-2 border-purple-400"><Icons.Zap className="w-8 h-8 md:w-10 md:h-10 xl:w-12 xl:h-12 flex-shrink-0" /></div>
+                                <span className="text-left leading-relaxed">{data.stimulusText}</span>
+                            </div>
+                            
+                            <div className="flex-grow overflow-y-auto custom-scrollbar pr-3 md:pr-5 space-y-8 xl:space-y-10 pb-12">
+                                {data.cases.map((c, i) => (
+                                    <div key={c.id} className="bg-slate-50 p-6 xl:p-10 rounded-3xl border-4 border-slate-200 shadow-md hover:shadow-lg transition-shadow">
+                                        <h4 className="font-black text-slate-800 text-lg md:text-2xl xl:text-3xl mb-6 leading-relaxed bg-white p-5 xl:p-6 rounded-2xl shadow-sm border-2 border-slate-100">{c.text}</h4>
+                                        <div className="space-y-6 xl:space-y-8 bg-white p-6 xl:p-8 rounded-3xl border-2 border-slate-100 shadow-inner">
+                                            <div className="flex flex-col">
+                                                <label className="text-base md:text-xl xl:text-2xl font-black text-red-800 mb-3 flex items-center gap-3 uppercase tracking-widest"><span className="text-3xl bg-red-100 p-2 rounded-xl border border-red-200">🩺</span> Diagnosis Medis:</label>
+                                                <select value={answers[c.id]?.eval !== undefined ? answers[c.id].eval : ""} onChange={e => handleEval(c.id, e.target.value)} className="w-full p-5 md:p-6 rounded-2xl border-4 border-red-200 bg-red-50 outline-none focus:border-red-500 focus:ring-4 focus:ring-red-100 font-bold text-gray-800 text-base md:text-xl xl:text-2xl transition-all cursor-pointer appearance-none shadow-sm hover:bg-red-100">
+                                                    <option value="" disabled>-- Pilih Diagnosis Bahaya Penyakit --</option>
+                                                    {c.evalOptions.map((opt, idx) => <option key={idx} value={idx}>{opt}</option>)}
+                                                </select>
+                                            </div>
+                                            <hr className="border-gray-200 border-2"/>
+                                            <div className="flex flex-col">
+                                                <label className="text-base md:text-xl xl:text-2xl font-black text-emerald-800 mb-3 flex items-center gap-3 uppercase tracking-widest"><span className="text-3xl bg-emerald-100 p-2 rounded-xl border border-emerald-200">💊</span> Resep Dokter (Solusi):</label>
+                                                <select value={answers[c.id]?.create !== undefined ? answers[c.id].create : ""} onChange={e => handleCreate(c.id, e.target.value)} className="w-full p-5 md:p-6 rounded-2xl border-4 border-emerald-200 bg-emerald-50 outline-none focus:border-emerald-500 focus:ring-4 focus:ring-emerald-100 font-bold text-gray-800 text-base md:text-xl xl:text-2xl transition-all cursor-pointer appearance-none shadow-sm hover:bg-emerald-100">
+                                                    <option value="" disabled>-- Pilih Saran Resep Pencegahan --</option>
+                                                    {c.createOptions.map((opt, idx) => <option key={idx} value={idx}>{opt}</option>)}
+                                                </select>
+                                            </div>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                            
+                            <div className="mt-6 md:mt-8 pt-5 md:pt-8 border-t-4 border-gray-200 text-center flex-shrink-0 flex flex-col items-center bg-slate-50 p-4 rounded-3xl">
+                                {feedbackMsg && <p className="text-red-700 font-black text-base md:text-lg xl:text-2xl mb-5 bg-red-100 p-4 md:p-5 rounded-2xl border-4 border-red-300 w-full max-w-4xl shadow-md">{feedbackMsg}</p>}
+                                <button onClick={handleCheckAnswer} className="bg-gradient-to-b from-purple-500 to-purple-700 hover:from-purple-400 hover:to-purple-600 text-white font-black py-5 px-12 xl:py-6 xl:px-16 rounded-[2rem] shadow-[0_8px_0_#581c87] active:shadow-none active:translate-y-2 transition-all text-xl md:text-2xl xl:text-3xl flex items-center justify-center gap-4 w-full md:w-auto uppercase tracking-widest border-2 border-purple-300">
+                                    <Icons.CheckCircle className="w-8 h-8 xl:w-10 xl:h-10" /> Sahkan Diagnosa
+                                </button>
+                            </div>
+                        </div>
+                    ) : (
+                        <div className="bg-white/95 p-10 md:p-16 xl:p-20 rounded-[3rem] shadow-2xl text-center space-y-8 border-8 border-sky-300 max-w-5xl mx-auto animate-fade-in mt-12">
+                            <div className="w-24 h-24 md:w-32 md:h-32 xl:w-40 xl:h-40 bg-sky-100 rounded-full flex items-center justify-center mx-auto text-5xl md:text-7xl xl:text-8xl shadow-inner border-4 border-sky-400">{scoreLocal === data.cases.length ? '🏆' : '👍'}</div>
+                            <h3 className="text-3xl md:text-5xl xl:text-6xl font-black text-sky-900 uppercase tracking-widest mb-5">Pemeriksaan Selesai!</h3>
+                            <p className="text-xl md:text-2xl xl:text-4xl font-bold text-gray-700 leading-relaxed">Kamu telah mengobati warga Kota Polusi! <br/><br/>Kamu mendiagnosis dan merumuskan resep dengan tepat pada <span className="text-sky-600 text-5xl md:text-6xl xl:text-8xl mx-3 font-black bg-sky-50 px-4 rounded-2xl">{scoreLocal}</span> dari {data.cases.length} pasien.</p>
+                            <button onClick={onComplete} className="bg-gradient-to-b from-sky-500 to-blue-700 hover:from-sky-400 hover:to-blue-600 text-white font-black w-full py-6 text-2xl xl:text-4xl rounded-[2rem] shadow-[0_8px_0_#1e3a8a] active:shadow-none active:translate-y-2 transition-all mt-8 uppercase tracking-widest border-2 border-sky-300">Lanjut ke Ruang Wisuda 🚀</button>
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
+        function Level5Papua({ onComplete, saveRef, saveData }) {
+            const data = LEVEL_DATA[5];
+            const [rating, setRating] = useState(0);
+            const [a1, setA1] = useState("");
+            const [a2, setA2] = useState("");
+            const [a3, setA3] = useState("");
+            const [feedbackMsg, setFeedbackMsg] = useState("");
+
+            const handleFinish = () => {
+                if (rating === 0 || !a1.trim() || !a2.trim() || !a3.trim()) {
+                    setFeedbackMsg("Wah Dokter, mohon lengkapi pemberian bintang dan isi semua kotak sumpah ya!");
+                    return;
+                }
+                playSfx('correct');
+                saveData('final_project', { rating, pemahaman: a1, strategi: a2, aksi: a3 });
+                saveRef(a3);
+                onComplete();
+            };
+
+            return (
+                <div className="flex flex-col h-full w-full max-w-6xl mx-auto flex-1 min-h-0 pb-4 animate-fade-in justify-center">
+                    <div className="bg-white/95 p-8 md:p-12 xl:p-16 rounded-[3rem] shadow-2xl border-b-[12px] border-yellow-400 w-full flex flex-col flex-1 min-h-0 mt-5 overflow-hidden border-t-4 border-x-4 border-white">
+                        
+                        <div className="text-center border-b-4 border-gray-100 pb-5 md:pb-8 mb-5 md:mb-8 flex-shrink-0 bg-yellow-50 rounded-3xl p-4 border border-yellow-100">
+                            <h3 className="text-3xl md:text-5xl xl:text-6xl font-black text-gray-800 uppercase tracking-widest mb-3">{data.title}</h3>
+                            <p className="text-base md:text-xl xl:text-3xl font-black text-amber-600 uppercase tracking-widest">{data.subtitle}</p>
+                        </div>
+
+                        <div className="flex-grow overflow-y-auto custom-scrollbar pr-4 space-y-8 md:space-y-10 pb-4">
+                            
+                            <div className="bg-sky-50 p-6 md:p-8 xl:p-10 rounded-[2rem] border-4 border-sky-200 shadow-md">
+                                <label className="block text-lg md:text-2xl xl:text-3xl font-black text-sky-900 mb-5 leading-relaxed">{data.questions.q1}</label>
+                                <div className="flex justify-center gap-4 md:gap-6 mb-8 bg-white py-5 rounded-2xl border-2 border-sky-100 shadow-inner">
+                                    {[1, 2, 3, 4, 5].map(star => (
+                                        <Icons.Star 
+                                            key={star} 
+                                            onClick={() => { setRating(star); playSfx('click'); }} 
+                                            className={`w-14 h-14 md:w-20 md:h-20 xl:w-24 xl:h-24 cursor-pointer transition-all transform hover:scale-110 ${rating >= star ? 'text-yellow-400 fill-yellow-400 drop-shadow-xl' : 'text-gray-200 fill-gray-100'}`} 
+                                        />
+                                    ))}
+                                </div>
+                                <textarea rows="3" value={a1} onChange={e => setA1(e.target.value)} placeholder="Ceritakan tingkat pemahamanmu Dokter..." className="w-full p-5 md:p-6 rounded-2xl border-4 border-sky-200 bg-white outline-none focus:border-sky-500 font-bold text-gray-800 text-base md:text-xl xl:text-2xl resize-none shadow-inner focus:ring-4 focus:ring-sky-100 transition-all"></textarea>
+                            </div>
+
+                            <div className="bg-purple-50 p-6 md:p-8 xl:p-10 rounded-[2rem] border-4 border-purple-200 shadow-md">
+                                <label className="block text-lg md:text-2xl xl:text-3xl font-black text-purple-900 mb-5 leading-relaxed">{data.questions.q2}</label>
+                                <textarea rows="3" value={a2} onChange={e => setA2(e.target.value)} placeholder="Tuliskan hasil evaluasimu..." className="w-full p-5 md:p-6 rounded-2xl border-4 border-purple-200 bg-white outline-none focus:border-purple-500 font-bold text-gray-800 text-base md:text-xl xl:text-2xl resize-none shadow-inner focus:ring-4 focus:ring-purple-100 transition-all"></textarea>
+                            </div>
+
+                            <div className="bg-emerald-50 p-6 md:p-8 xl:p-10 rounded-[2rem] border-4 border-emerald-200 shadow-md">
+                                <label className="block text-lg md:text-2xl xl:text-3xl font-black text-emerald-900 mb-5 leading-relaxed">{data.questions.q3}</label>
+                                <textarea rows="3" value={a3} onChange={e => setA3(e.target.value)} placeholder="Tuliskan sumpah janjimu: 'Mulai hari ini saya akan...'" className="w-full p-5 md:p-6 rounded-2xl border-4 border-emerald-200 bg-white outline-none focus:border-emerald-500 font-bold text-gray-800 text-base md:text-xl xl:text-2xl resize-none shadow-inner focus:ring-4 focus:ring-emerald-100 transition-all"></textarea>
+                            </div>
+
+                        </div>
+
+                        <div className="mt-8 pt-6 border-t-4 border-gray-100 flex flex-col items-center flex-shrink-0">
+                            {feedbackMsg && <p className="text-red-700 font-black text-base md:text-xl xl:text-2xl mb-5 bg-red-100 p-5 rounded-2xl border-4 border-red-300 text-center w-full shadow-sm">{feedbackMsg}</p>}
+                            <button onClick={handleFinish} className="bg-gradient-to-b from-yellow-400 to-amber-500 hover:from-yellow-500 hover:to-amber-600 text-amber-900 font-black py-5 px-12 xl:py-6 xl:px-16 rounded-full shadow-[0_8px_0_#b45309] active:shadow-none active:translate-y-2 transition-all text-xl md:text-2xl xl:text-4xl flex items-center justify-center gap-4 w-full md:w-auto uppercase tracking-widest border-2 border-yellow-200">
+                                <Icons.Award className="w-10 h-10 xl:w-12 xl:h-12" /> Ambil Sumpah Dokter!
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        function EndScreen({ userData, correctCount, onRestart, playerName, playerSchool }) {
+            const [isSaving, setIsSaving] = useState(false);
+            const [saveStatus, setSaveStatus] = useState("idle"); 
+
+            const handleSaveToGoogleSheets = async () => {
+                if(!GOOGLE_SCRIPT_URL || GOOGLE_SCRIPT_URL.includes("MASUKKAN_URL")) return setSaveStatus("error");
+                setIsSaving(true);
+                
+                const payload = {
+                    nama: playerName, sekolah: playerSchool, skor: correctCount, benar: correctCount,
+                    ref1: "-", ref2: "-", ref3: "-", ref4: "-",
+                    papua_masalah: userData.final_project?.pemahaman || "-",
+                    papua_solusi: userData.final_project?.strategi || "-",
+                    papua_kampanye: userData.final_project ? `Sumpah Dokter: ${userData.final_project.aksi} | Bintang Rating: ${userData.final_project.rating}` : "-",
+                };
+                
+                try {
+                    await fetch(GOOGLE_SCRIPT_URL, { method: "POST", mode: "no-cors", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+                    setSaveStatus("success");
+                } catch (error) { setSaveStatus("error"); } finally { setIsSaving(false); }
+            };
+
+            return (
+                <div className="flex flex-col items-center justify-center gap-8 xl:gap-12 animate-fade-in w-full flex-1 min-h-0 overflow-y-auto pb-10 pt-5">
+                  <div className="text-center bg-white/95 p-8 md:p-12 xl:p-16 rounded-[4rem] shadow-2xl w-full max-w-3xl xl:max-w-5xl border-8 border-sky-400 mt-8 backdrop-blur-md">
+                    <div className="bg-sky-50 p-4 inline-block rounded-[3rem] border-4 border-sky-100 shadow-inner mb-8">
+                        <img src={LOGO_IMAGE_URL} alt="Logo" className="w-32 h-32 md:w-40 md:h-40 xl:w-56 xl:h-56 object-contain animate-bounce-slow drop-shadow-2xl" />
+                    </div>
+                    <h2 className="text-5xl md:text-7xl xl:text-9xl font-black text-sky-500 drop-shadow-md uppercase tracking-widest">SELAMAT!</h2>
+                    <p className="text-2xl md:text-4xl xl:text-6xl font-black mt-6 xl:mt-8 text-gray-800">Dr. {playerName}, <br/><span className="text-teal-600 block mt-3 text-3xl md:text-5xl xl:text-7xl">Spesialis Paru-Paru</span></p>
+                    <div className="text-2xl md:text-3xl xl:text-5xl font-black text-gray-500 mt-10 xl:mt-14 bg-gray-50 p-8 rounded-[3rem] border-4 border-gray-200 shadow-inner">
+                        Total Skor Bintang <br/><span className="text-7xl md:text-8xl xl:text-[10rem] text-yellow-500 text-outline inline-block mt-6 mb-4 drop-shadow-xl">{correctCount}</span><span className="text-5xl xl:text-7xl text-gray-400">/21</span>
+                    </div>
+                  </div>
+
+                  <div className="w-full max-w-3xl xl:max-w-5xl bg-white p-8 md:p-12 xl:p-16 rounded-[4rem] shadow-2xl border-b-[16px] border-teal-400 relative text-base">
+                    <div className="text-center border-b-8 border-gray-100 pb-6 xl:pb-8 mb-6 xl:mb-8 bg-teal-50 rounded-3xl p-6 border-2 border-teal-100">
+                      <h3 className="font-black text-3xl md:text-5xl xl:text-6xl text-teal-800 uppercase tracking-widest">Sertifikat Kelulusan</h3>
+                      <p className="text-teal-600 font-bold text-xl md:text-3xl xl:text-4xl mt-3 xl:mt-5 bg-white inline-block px-8 py-3 rounded-full border-2 border-teal-200 shadow-sm">{playerName} - {playerSchool}</p>
+                    </div>
+                    <div className="space-y-4 xl:space-y-6 max-h-56 xl:max-h-96 overflow-y-auto pr-4 custom-scrollbar text-base md:text-xl xl:text-3xl">
+                      <div className="bg-sky-50 p-6 xl:p-10 rounded-[2rem] border-4 border-sky-200 shadow-sm text-gray-800 font-bold leading-relaxed">
+                          <span className="text-sky-800 block mb-3 xl:mb-5 font-black uppercase tracking-widest text-sm md:text-lg xl:text-2xl border-b-2 border-sky-200 pb-2">Sumpah Jaga Paru-Paru:</span> 
+                          "{userData.ref5 || '-'}"
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="w-full max-w-3xl xl:max-w-5xl space-y-5 xl:space-y-8 mt-6">
+                    {saveStatus === 'idle' && <button onClick={handleSaveToGoogleSheets} disabled={isSaving} className="bg-gradient-to-b from-blue-600 to-blue-800 hover:from-blue-500 hover:to-blue-700 text-white font-black w-full py-6 xl:py-8 rounded-[2rem] flex items-center justify-center gap-4 text-xl md:text-3xl xl:text-4xl shadow-[0_8px_0_#1e3a8a] active:shadow-none active:translate-y-2 transition-all uppercase tracking-widest border-2 border-blue-400">{isSaving ? "Menyimpan Laporan..." : <><Icons.Save className="w-8 h-8 xl:w-12 xl:h-12"/> Kirim Rekam Medis ke Dokter Kepala</>}</button>}
+                    {saveStatus === 'success' && <div className="bg-green-100 text-green-800 p-6 xl:p-8 rounded-[2rem] text-center font-black text-2xl xl:text-4xl border-4 border-green-400 shadow-md">Laporan Berhasil dikirim! ✅</div>}
+                    {saveStatus === 'error' && <div className="bg-red-100 text-red-800 p-6 xl:p-8 rounded-[2rem] text-center font-black text-2xl xl:text-4xl border-4 border-red-400 shadow-md">Gagal terhubung dengan server. <button onClick={()=>setSaveStatus('idle')} className="underline text-red-600 ml-3 hover:text-red-900 transition-colors">Coba lagi</button></div>}
+                    <button onClick={onRestart} className="bg-gradient-to-b from-gray-700 to-gray-900 hover:from-gray-600 hover:to-gray-800 text-white font-black w-full py-6 xl:py-8 rounded-[2rem] flex items-center justify-center gap-4 text-xl md:text-3xl xl:text-4xl shadow-[0_8px_0_#111827] active:shadow-none active:translate-y-2 transition-all uppercase tracking-widest border-2 border-gray-500"><Icons.RefreshCcw className="w-8 h-8 xl:w-12 xl:h-12"/> Keluar Klinik (Main Lagi)</button>
+                  </div>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<PetualanganBhinneka />);
+    </script>
+</body>
+</html>
